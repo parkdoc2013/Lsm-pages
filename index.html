@@ -60,7 +60,13 @@
   .lsm-tbl th + th, .lsm-tbl td + td{border-left:1px solid var(--line)}
   .lsm-tbl th, .lsm-tbl td, .lsm-tbl td.num{text-align:center}
   .lsm-tbl th:nth-child(2), .lsm-tbl td:nth-child(2){text-align:left}
-  .lsm-tbl .mchips{justify-content:center}
+  .lsm-tbl td{vertical-align:middle}
+  .atbl{display:flex;justify-content:center;gap:2px;font-size:13px}
+  .atbl .ac{width:60px;flex:none;text-align:center;padding:3px 0;border-radius:6px}
+  .atbl .am{color:var(--muted);font-size:12px}
+  .atbl .av{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .atbl .aev{background:var(--ev);width:64px;margin:0 4px}
+  .atbl .aev .am{color:#4a73c9;font-weight:600}
   .mchip{font-size:12.5px;border:1px solid var(--line);border-radius:4px;padding:0 6px;white-space:nowrap}
   .note{color:var(--muted);font-size:13px}
   .qgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start}
@@ -218,7 +224,7 @@ function open(n){
         <td>${esc(c.row[4])}</td>
         <td class="num">${c.row[2]==null ? '<span class="note">집계 전</span>' : span(c.row[2])}</td>
         <td class="num">${manW(M && M.dAvg)}</td>
-        <td>${aroundChips(c, ser, M)}</td></tr>`; }).join("")}
+        <td style="min-width:460px">${aroundChips(c, ser, M)}</td></tr>`; }).join("")}
       </tbody></table><div class="note" style="margin-top:6px">* 이번 달은 ${esc(DB.asof.slice(5).replace("-","/"))}까지 집계 중</div></section>
     <section><h3>QSC 점검</h3>
       <div class="qgrid"><div><div class="chart" id="qchart"></div></div>
@@ -240,16 +246,16 @@ function aroundChips(c, ser, M){
   const sK = (s.getFullYear()-2026)*12 + s.getMonth()+1, eK = e ? (e.getFullYear()-2026)*12 + e.getMonth()+1 : sK;
   const base = M && M.dAvg ? M.dAvg/1000 : null;   // 천원
   const lastDay = new Date(asof.getFullYear(), asof.getMonth()+1, 0).getDate();
-  const chip = k => {
-    if (k < 1 || k > curK) return "";
+  const cell = k => {
+    if (k < 1 || k > curK) return `<div class="ac"><div class="am">${ml(((k-1+1200)%12)+1)}</div><div class="av note">-</div></div>`;
     const rows = ser.filter(x => (x.d.getFullYear()-2026)*12 + x.d.getMonth()+1 === k && x.v != null);
-    const av = avgNormal(rows); if (av == null) return "";
+    const av = avgNormal(rows);
+    if (av == null) return `<div class="ac"><div class="am">${ml(k)}</div><div class="av note">-</div></div>`;
     const nN = rows.filter(x => x.f==="n").length, nC = rows.filter(x => x.f==="c").length, nE = rows.filter(x => x.f==="e").length;
     const part = k === curK && asof.getDate() < lastDay;
-    return `<span class="mchip" title="${ml(k)} 일 평균 ${man(av)} · 정상영업 ${nN}일 · 휴무 ${nC}일 · 조기마감 ${nE}일">${ml(k)} ${span(base ? dp(base, av) : null)}${part ? '<span class="note">*</span>' : ""}</span>`;
+    return `<div class="ac" title="${ml(k)} 일 평균 ${man(av)} · 정상영업 ${nN}일 · 휴무 ${nC}일 · 조기마감 ${nE}일"><div class="am">${ml(k)}${part ? "*" : ""}</div><div class="av">${span(base ? dp(base, av) : null)}</div></div>`;
   };
-  const pre = [sK-3, sK-2, sK-1].map(chip).join(""), aft = [eK+1, eK+2, eK+3].map(chip).join("");
-  return `<div class="mchips">${pre}<span class="mchip" style="background:var(--ev);border-color:#9db8ef">행사</span>${aft || '<span class="note" style="align-self:center">행사 후 데이터 없음</span>'}</div>`;
+  return `<div class="atbl">${[sK-3, sK-2, sK-1].map(cell).join("")}<div class="ac aev"><div class="am">행사</div><div class="av">${base ? man(base) : "-"}</div></div>${[eK+1, eK+2, eK+3].map(cell).join("")}</div>`;
 }
 
 // ---- 차트 ----
