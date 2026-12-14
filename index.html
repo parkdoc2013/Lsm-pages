@@ -34,6 +34,14 @@
   .summary ul{margin:0;padding-left:20px}
   .summary li{margin:4px 0}
   .up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}
+  .evbox{display:flex;flex-direction:column;gap:8px;margin:16px 0 8px}
+  .evc{font:inherit;text-align:left;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:100%;background:#fff;border:2px solid var(--line);border-left:6px solid var(--bar);border-radius:10px;padding:18px 22px;cursor:default;color:var(--text)}
+  .evc .evt{font-size:22px;font-weight:700;line-height:1.35}
+  .evc .evd{font-size:18px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .evc.pick{cursor:pointer;opacity:.55}
+  .evc.pick.on{opacity:1;border-color:#9db8ef;border-left-color:var(--bar);background:#f6f9ff}
+  .evc.pick:hover{opacity:1}
+  @media (max-width:760px){.evc .evt{font-size:18px}.evc .evd{font-size:15px}}
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
   .kpi{border:1px solid var(--line);border-radius:8px;padding:12px 14px}
   .kpi .l{font-size:13px;color:var(--muted)}
@@ -77,7 +85,15 @@
   @media (max-width:760px){
     .wrap{padding:0 14px 60px}
     h1{font-size:24px}
-    .kpis{grid-template-columns:repeat(2,1fr)}
+    .evbox{display:flex;flex-direction:column;gap:8px;margin:16px 0 8px}
+  .evc{font:inherit;text-align:left;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:100%;background:#fff;border:2px solid var(--line);border-left:6px solid var(--bar);border-radius:10px;padding:18px 22px;cursor:default;color:var(--text)}
+  .evc .evt{font-size:22px;font-weight:700;line-height:1.35}
+  .evc .evd{font-size:18px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .evc.pick{cursor:pointer;opacity:.55}
+  .evc.pick.on{opacity:1;border-color:#9db8ef;border-left-color:var(--bar);background:#f6f9ff}
+  .evc.pick:hover{opacity:1}
+  @media (max-width:760px){.evc .evt{font-size:18px}.evc .evd{font-size:15px}}
+  .kpis{grid-template-columns:repeat(2,1fr)}
     .kpi .v{font-size:20px}
     .qgrid{grid-template-columns:1fr}
     .lsm-tbl th:nth-child(4), .lsm-tbl td:nth-child(4){display:none}
@@ -206,14 +222,14 @@ function open(n){
     <div class="head"><h2>${esc(labelOf(n))}</h2>
       ${areas.map(a => `<span class="tag">${esc(a)}</span>`).join(" ")}
       ${svs.map(s => `<span class="tag ${SV_C[s]||""}">${esc(s)}</span>`).join(" ")}</div>
-    <div class="summary"><h3>✨ 한눈에 보기</h3><ul>${bullets.map(b => `<li>${b}</li>`).join("")}</ul></div>
+    <div class="evbox">${sorted.map((c,i) => `<button class="evc${sorted.length>1 ? " pick" : ""}" data-i="${i}"><span class="tag ${STATUS_C[c.row[1]]||""}">${esc(c.row[1])}</span><span class="evt">${esc(c.row[4])}</span><span class="evd">(${esc(c.row[5])})</span></button>`).join("")}</div>
     <div class="kpis">
       ${kpi("최근 30일 일 평균", man(a30), p30 ? `직전 30일 대비 ${span(dp(p30,a30))}` : "")}
       ${kpi("행사 기간 일 평균", manW(lm && lm.dAvg), esc(latest.row[5]))}
       ${kpi("최근 90일 휴무 · 조기마감", `${closed90}일 · ${early90}일`, "")}
       ${kpi("최근 QSC 점수", qLast ? `${qLast.totalScore}점` : "-", qLast ? `${qLast.grade ? qLast.grade + "등급 · " : ""}${esc((qLast.submittedAt||"").slice(0,10))}` : "")}
     </div>
-    <section><h3>일별 매출 <span class="seg" id="pseg">${sorted.map((c,i) => `<button data-i="${i}">${esc(c.row[5])}</button>`).join("")}</span> <span class="note" style="font-weight:400">LSM 기간만큼 전후 표시</span></h3>
+    <section><h3>일별 매출 <span class="note" style="font-weight:400">LSM 기간만큼 전후 표시</span></h3>
       <div class="legend"><span><i style="background:var(--bar);height:2px;width:14px;vertical-align:3px"></i>일 매출</span><span><i style="background:var(--early);border-radius:50%"></i>조기마감</span><span><i style="background:#c7c6c4;border-radius:50%"></i>휴무(0원)</span><span><i style="background:var(--ev);border:1px solid #9db8ef"></i>LSM 행사 기간</span></div>
       <div class="chart" id="dchart"></div></section>
     <section><h3>월별 매출 <span class="note" style="font-weight:400">LSM 행사 전후 3개월</span></h3><div class="legend"><span><i style="background:var(--bar2)"></i>월 매출</span><span><i style="background:var(--bar)"></i>LSM 행사가 있던 달</span></div><div class="chart" id="mchart"></div></section>
@@ -231,11 +247,14 @@ function open(n){
       <div>${qLast ? `<div style="font-weight:600;margin-bottom:4px">${esc(qLast.projectTitle)} 감점 항목</div>
         ${qItems.length ? `<ul class="ded">${qItems.map(x => `<li><span class="tag">${esc((x.topic||"").replace(/\(.*\)/,""))}</span> ${esc(x.questionName)} <span class="note">(${esc(x.answer)}, ${x.score}/${x.maxScore})</span>${x.comment ? `<div class="cm">💬 ${esc(x.comment)}</div>` : ""}</li>`).join("")}</ul>` : '<div class="note">감점 항목 없음</div>'}` : '<div class="note">제출 완료된 점검 없음</div>'}
         ${(qLast && qLast.topicScores) ? `<div style="margin-top:10px">${qLast.topicScores.map(t => `<span class="tag" style="margin-right:4px">${esc(t.topic)} ${t.score}/${t.maxScore}</span>`).join("")}</div>` : ""}
-      </div></div></section>`;
+      </div></div></section>
+    <section>
+    <div class="summary"><h3>📝 요약</h3><ul>${bullets.map(b => `<li>${b}</li>`).join("")}</ul></div>
+    </section>`;
 
   EVI = 0; st._sorted = sorted;
-  document.querySelectorAll("#pseg button").forEach(b => { b.classList.toggle("on", +b.dataset.i===EVI);
-    b.onclick = () => { EVI = +b.dataset.i; document.querySelectorAll("#pseg button").forEach(x => x.classList.toggle("on", x===b)); drawDaily(st, ser); }; });
+  document.querySelectorAll(".evbox .evc").forEach(b => { b.classList.toggle("on", +b.dataset.i===EVI);
+    b.onclick = () => { if (sorted.length < 2) return; EVI = +b.dataset.i; document.querySelectorAll(".evbox .evc").forEach(x => x.classList.toggle("on", x===b)); drawDaily(st, ser); }; });
   drawDaily(st, ser); drawMonthly(st, ser); drawQsc(subm);
   history.replaceState(null, "", "#" + encodeURIComponent(n));
 }
