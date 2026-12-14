@@ -158,7 +158,7 @@ function caseRange(r){
   return {s, e};
 }
 
-let PERIOD = 90, CUR = null;
+let EVI = 0, CUR = null;
 function open(n){
   CUR = n; const st = DB.stores[n];
   $("#q").value = labelOf(n);
@@ -213,7 +213,7 @@ function open(n){
       ${kpi("최근 90일 휴무 · 조기마감", `${closed90}일 · ${early90}일`, "")}
       ${kpi("최근 QSC 점수", qLast ? `${qLast.totalScore}점` : "-", qLast ? `${qLast.grade ? qLast.grade + "등급 · " : ""}${esc((qLast.submittedAt||"").slice(0,10))}` : "")}
     </div>
-    <section><h3>일별 매출 <span class="seg" id="pseg"><button data-p="30">1개월</button><button data-p="90">3개월</button><button data-p="365">올해</button></span></h3>
+    <section><h3>일별 매출 <span class="seg" id="pseg">${sorted.map((c,i) => `<button data-i="${i}">${esc(c.row[5])}</button>`).join("")}</span> <span class="note" style="font-weight:400">LSM 기간만큼 전후 표시</span></h3>
       <div class="legend"><span><i style="background:var(--bar);height:2px;width:14px;vertical-align:3px"></i>일 매출</span><span><i style="background:var(--early);border-radius:50%"></i>조기마감</span><span><i style="background:#c7c6c4;border-radius:50%"></i>휴무(0원)</span><span><i style="background:var(--ev);border:1px solid #9db8ef"></i>LSM 행사 기간</span></div>
       <div class="chart" id="dchart"></div></section>
     <section><h3>월별 매출 <span class="note" style="font-weight:400">LSM 행사 전후 3개월</span></h3><div class="legend"><span><i style="background:var(--bar2)"></i>월 매출</span><span><i style="background:var(--bar)"></i>LSM 행사가 있던 달</span></div><div class="chart" id="mchart"></div></section>
@@ -233,8 +233,9 @@ function open(n){
         ${(qLast && qLast.topicScores) ? `<div style="margin-top:10px">${qLast.topicScores.map(t => `<span class="tag" style="margin-right:4px">${esc(t.topic)} ${t.score}/${t.maxScore}</span>`).join("")}</div>` : ""}
       </div></div></section>`;
 
-  document.querySelectorAll("#pseg button").forEach(b => { b.classList.toggle("on", +b.dataset.p===PERIOD);
-    b.onclick = () => { PERIOD = +b.dataset.p; document.querySelectorAll("#pseg button").forEach(x => x.classList.toggle("on", x===b)); drawDaily(st, ser); }; });
+  EVI = 0; st._sorted = sorted;
+  document.querySelectorAll("#pseg button").forEach(b => { b.classList.toggle("on", +b.dataset.i===EVI);
+    b.onclick = () => { EVI = +b.dataset.i; document.querySelectorAll("#pseg button").forEach(x => x.classList.toggle("on", x===b)); drawDaily(st, ser); }; });
   drawDaily(st, ser); drawMonthly(st, ser); drawQsc(subm);
   history.replaceState(null, "", "#" + encodeURIComponent(n));
 }
@@ -268,8 +269,11 @@ function axisY(max, H, pt, pb, fmt){
 }
 function drawDaily(st, ser){
   const asof = D0(DB.asof);
-  const from = PERIOD===365 ? D0("2026-01-01") : new Date(asof - (PERIOD-1)*864e5);
-  const pts = ser.filter(x => x.d >= from && x.d <= asof);
+  // 선택한 LSM 행사 기간(일수)만큼 앞뒤로
+  const {s: es, e: ee0} = caseRange(st._sorted[EVI].row); const ee = ee0 || asof;
+  const L = Math.round((ee - es) / 864e5) + 1;
+  const from = new Date(es - L*864e5), to = new Date(Math.min(asof, +ee + L*864e5));
+  const pts = ser.filter(x => x.d >= from && x.d <= to);
   const H = 260, pt = 14, pb = 26, x0 = 56, n = pts.length, bw = (W - x0) / n;
   const max = nice(Math.max(1, ...pts.map(p => p.v||0)));
   const X = i => x0 + i*bw, Y = v => pt + (H-pt-pb)*(1 - v/max);
@@ -293,7 +297,7 @@ function drawDaily(st, ser){
   });
   g += `<line id="xh" x1="0" x2="0" y1="${pt}" y2="${H-pb}" stroke="#9b9a97" stroke-width="1" visibility="hidden"/><circle id="xd" r="5" fill="var(--bar)" stroke="#fff" stroke-width="2" visibility="hidden"/>`;
   // x 라벨: 월 시작 or 주 단위
-  pts.forEach((p,i) => { const lab = PERIOD===365 ? (p.d.getDate()===1 ? (p.d.getMonth()+1)+"월" : "") : (p.d.getDay()===1 || i===0 ? md(p.d) : "");
+  pts.forEach((p,i) => { const step = n > 50 ? 14 : 7; const lab = (i===0 || (p.d.getDay()===1 && Math.floor(i/1) >= 2 && (n <= 50 || Math.round((p.d - pts[0].d)/864e5) % 14 < 7))) ? md(p.d) : "";
     if (lab) g += `<text x="${X(i)+bw/2}" y="${H-8}" font-size="11.5" fill="#9b9a97" text-anchor="middle">${lab}</text>`; });
   // 정상영업 평균선
   const av = avgNormal(pts); if (av) g += `<line x1="${x0}" x2="${W}" y1="${Y(av)}" y2="${Y(av)}" stroke="#37352f" stroke-dasharray="4 4" opacity=".55"/><text x="${W}" y="${Y(av)-5}" font-size="12" fill="#37352f" text-anchor="end">정상영업 일 평균 ${man(av)}</text>`;
@@ -326,7 +330,8 @@ function drawMonthly(st, ser){
   let g = axisY(max, H, pt, pb, v => v ? Math.round(v/10).toLocaleString()+"만" : "0");
   months.forEach((x,i) => { const w = bw*0.62, xx = x0 + ((W-x0) - n*bw)/2 + i*bw + (bw-w)/2, y = Y(x.tot), r = Math.min(4, w/2);
     if (x.tot > 0) g += `<path class="mb" data-i="${i}" d="M${xx},${H-pb} V${y+r} q0,-${r} ${r},-${r} H${xx+w-r} q${r},0 ${r},${r} V${H-pb} Z" fill="${evM.has(x.m) ? "var(--bar)" : "var(--bar2)"}" ${x.part ? 'opacity=".55"' : ""}/>`;
-    g += `<text x="${xx+w/2}" y="${H-8}" font-size="12" fill="#9b9a97" text-anchor="middle">${ml(x.m)}${x.part ? "*" : ""}</text>`;
+    g += evM.has(x.m) ? `<text x="${xx+w/2}" y="${H-8}" font-size="12.5" font-weight="700" fill="#37352f" text-anchor="middle">LSM ${ml(x.m)}${x.part ? "*" : ""}</text>`
+      : `<text x="${xx+w/2}" y="${H-8}" font-size="12" fill="#9b9a97" text-anchor="middle">${ml(x.m)}${x.part ? "*" : ""}</text>`;
     if (x.tot > 0) g += `<text x="${xx+w/2}" y="${y-6}" font-size="11.5" fill="#37352f" text-anchor="middle">${Math.round(x.tot/10).toLocaleString()}</text>`; });
   const el = $("#mchart"); el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
   el.querySelectorAll(".mb").forEach(b => { const x = months[+b.dataset.i];
