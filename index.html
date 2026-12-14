@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[내부용] LSM 진행 이력 · 케이스 매트릭스</title>
+<meta name="claude:search" content="가맹점 LSM(지역 마케팅) 행사 사례를 상권별로 묶어 상승 매장과 하락 매장을 나눠 보는 요약 페이지입니다. 상권을 고르면 매장별 행사 내용, 기간, 증감률, 담당자가 펼쳐지고, 행사 내용 키워드를 상승·하락 좌우 막대그래프로 비교합니다. 노션 스타일의 표와 토글로 되어 있으며 휴대폰에서는 카드형으로 보입니다.">
+<style>
+  :root{
+    --text:#37352f; --muted:#787774; --line:#e9e9e7; --bg-hover:#f7f7f5; --callout:#f1f1ef;
+    --gray-bg:#e3e2e0; --gray-tx:#32302c;
+    --blue-bg:#d3e5ef; --blue-tx:#183347;
+    --yellow-bg:#fdecc8; --yellow-tx:#402c1b;
+    --pink-bg:#f5e0e9; --pink-tx:#4c2337;
+    --red-bg:#ffe2dd; --red-tx:#5d1715;
+    --orange-bg:#fadec9; --orange-tx:#49290e;
+    --purple-bg:#e8deee; --purple-tx:#412454;
+    --green-bg:#dbeddb; --green-tx:#1c3829;
+    --red-text:#c4554d; --code-bg:rgba(135,131,120,.15);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--text);font-size:18px;line-height:1.5;background:#fff}
+  .topbar{position:sticky;top:0;z-index:10;background:#fff;height:44px;display:flex;align-items:center;padding:0 12px;font-size:15.5px;color:var(--text);border-bottom:1px solid transparent}
+  .crumb{display:flex;align-items:center;gap:4px;padding:2px 6px;border-radius:4px;white-space:nowrap}
+  .crumb:hover{background:var(--bg-hover)}
+  .crumb-sep{color:#c7c6c4;margin:0 2px}
+  .layout{display:flex;justify-content:center;gap:40px;padding:0 64px 120px}
+  .page{flex:1;width:100%;max-width:1560px;min-width:0}
+  .icon{font-size:87.5px;line-height:1;margin-top:80px;margin-bottom:8px}
+  h1{font-size:45px;font-weight:700;line-height:1.2;margin:4px 0 16px}
+  h2{font-size:27px;font-weight:600;margin:32px 0 4px;line-height:1.3}
+  .page > h2:first-child{margin-top:40px}
+  h3{font-size:22.5px;font-weight:600;margin:20px 0 4px}
+  p{margin:4px 0}
+  .callout{display:flex;gap:10px;background:var(--callout);border-radius:4px;padding:16px 16px 16px 12px;margin:8px 0}
+  .callout .ci{font-size:22.5px;line-height:1.3;width:24px;text-align:center;flex:none}
+  .navlinks{font-size:17px;line-height:1.9}
+  .navlinks a{color:var(--text);text-decoration:none;border-bottom:1px solid rgba(55,53,47,.25)}
+  .navlinks .sep{color:var(--muted);margin:0 6px}
+  .navlinks b a{font-weight:600}
+  ul{margin:4px 0;padding-left:24px}
+  li{margin:3px 0;padding-left:2px}
+  .desc{color:var(--text);margin:6px 0 10px}
+  code{font-family:"SFMono-Regular",Menlo,Consolas,monospace;background:var(--code-bg);color:var(--red-text);border-radius:4px;padding:.2em .4em;font-size:85%}
+  a.mention{color:var(--text);text-decoration:underline;text-decoration-color:rgba(55,53,47,.4)}
+
+  /* database */
+  .db-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-top:6px;font-size:15.5px}
+  .db-tab{display:flex;align-items:center;gap:5px;padding:6px 8px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:4px 4px 0 0;user-select:none}
+  .db-tab:hover{background:var(--bg-hover)}
+  .db-tab.active{color:var(--text);border-bottom-color:var(--text);font-weight:500}
+  .db-wrap{overflow-x:auto}
+  table.db{border-collapse:collapse;font-size:15.5px;min-width:1200px;width:100%}
+  table.db td:nth-child(5){min-width:320px}
+  table.db th{font-weight:400;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;font-size:15.5px}
+  table.db th:last-child,table.db td:last-child{border-right:none}
+  table.db td{padding:7px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top}
+  table.db tr:hover td{background:var(--bg-hover)}
+  .th-ic{display:inline-block;width:16px;opacity:.6;margin-right:4px;font-size:13.5px}
+  .title-cell{font-weight:600;white-space:nowrap}
+  .title-cell .doc{display:inline-block;margin-right:6px;opacity:.55;font-weight:400}
+  .num{text-align:right;white-space:nowrap}
+  .nowrap{white-space:nowrap}
+  .tag{display:inline-block;padding:0 6px;border-radius:3px;font-size:15px;line-height:22px;white-space:nowrap}
+  .t-gray{background:var(--gray-bg);color:var(--gray-tx)}
+  .t-blue{background:var(--blue-bg);color:var(--blue-tx)}
+  .t-yellow{background:var(--yellow-bg);color:var(--yellow-tx)}
+  .t-pink{background:var(--pink-bg);color:var(--pink-tx)}
+  .t-red{background:var(--red-bg);color:var(--red-tx)}
+  .t-orange{background:var(--orange-bg);color:var(--orange-tx)}
+  .t-purple{background:var(--purple-bg);color:var(--purple-tx)}
+  .t-green{background:var(--green-bg);color:var(--green-tx)}
+  .db-count{font-size:15.5px;color:var(--muted);padding:8px 8px 0}
+
+  /* header filter dropdowns */
+  th.fh{cursor:pointer;user-select:none}
+  th.fh:hover{background:var(--bg-hover)}
+  th.fh .caret{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;vertical-align:-4px;border-radius:4px;background:rgba(55,53,47,.08);color:#37352f}
+  th.fh:hover .caret{background:rgba(55,53,47,.16)}
+  th.fh.on{color:#2383e2}
+  th.fh.on .caret{background:#2383e2;color:#fff}
+  .fpop{position:absolute;z-index:50;background:#fff;border-radius:6px;box-shadow:0 0 0 1px rgba(15,15,15,.05),0 3px 6px rgba(15,15,15,.1),0 9px 24px rgba(15,15,15,.2);width:240px;font-size:15.5px;padding:6px 0;display:none}
+  .fpop.show{display:block}
+  .fpop .fp-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px 6px;color:var(--muted);font-size:13.5px}
+  .fpop .fp-head button{border:none;background:none;color:#2383e2;cursor:pointer;font-size:13.5px;padding:2px 4px;border-radius:3px}
+  .fpop .fp-head button:hover{background:var(--bg-hover)}
+  .fpop .fp-search{margin:0 10px 6px;width:calc(100% - 20px);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font-size:14.5px;background:#f7f7f5;outline:none}
+  .fpop .fp-list{max-height:280px;overflow-y:auto}
+  .fpop label{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer}
+  .fpop label:hover{background:var(--bg-hover)}
+  .fpop label .cnt{margin-left:auto;color:var(--muted);font-size:13.5px}
+  .fpop input[type=checkbox]{accent-color:#2383e2;margin:0}
+  .fpop .fp-sort{border-top:1px solid var(--line);margin-top:6px;padding:6px 12px 2px;display:flex;gap:6px}
+  .fpop .fp-sort button{flex:1;border:1px solid var(--line);background:#fff;border-radius:4px;padding:4px;font-size:13.5px;cursor:pointer;color:var(--text)}
+  .fpop .fp-sort button.on{background:#e7f3f8;border-color:#2383e2;color:#2383e2}
+  #activeFilters{margin-left:10px}
+  #activeFilters button{border:none;background:none;color:#2383e2;cursor:pointer;font-size:14.5px}
+
+  /* toggle (dropdown) */
+  details.toggle{margin:12px 0 4px}
+  details.kw-toggle{margin-top:28px}
+  details.kw-toggle summary h3{font-size:22px}
+  details.toggle summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;border-radius:4px;padding:2px 4px;margin-left:-4px;user-select:none}
+  details.toggle summary::-webkit-details-marker{display:none}
+  details.toggle summary:hover{background:var(--bg-hover)}
+  details.toggle summary h3{margin:0}
+  details.toggle .arrow{display:inline-block;width:20px;text-align:center;font-size:13.5px;color:var(--text);transition:transform .15s}
+  details.toggle[open] .arrow{transform:rotate(90deg)}
+  .stat-chips{display:inline-flex;gap:6px;margin-left:10px;align-items:center;font-size:14.5px;color:var(--muted)}
+  .stat-chips .tag{font-size:14.5px}
+  .stat-chips b{font-weight:600;margin-left:3px}
+  .tab-cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:rgba(55,53,47,.08);font-size:13.5px;line-height:17px;text-align:center;color:var(--muted)}
+  .db-tab.active .tab-cnt{background:#37352f;color:#fff}
+  .toggle-body{padding-left:26px}
+
+  /* summary (grouped) */
+  .sum-tools{display:flex;gap:6px;margin:4px 0 6px}
+  .sum-tools button{border:1px solid var(--line);background:#fff;border-radius:4px;padding:3px 10px;font-size:14.5px;color:var(--muted);cursor:pointer}
+  .sum-tools button:hover{background:var(--bg-hover);color:var(--text)}
+  table.sum{border-collapse:collapse;width:100%;min-width:1000px;font-size:15.5px;table-layout:fixed}
+  table.sum th{font-weight:400;color:var(--muted);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+  table.sum td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.sum tr.g{cursor:pointer;user-select:none}
+  table.sum tr.g:hover td{background:var(--bg-hover)}
+  table.sum tr.g td:first-child{font-weight:600;white-space:nowrap}
+  table.sum tr.g td:last-child{white-space:nowrap}
+  table.sum tr.g td:nth-child(2), table.sum tr.g td.kinds{font-weight:600}
+  table.sum tr.c.sh .types .tag{margin:0 4px 0 0;font-weight:400}
+  table.sum tr.c.sh .types .n{font-weight:600;margin-left:3px}
+  table.sum .chev{display:inline-block;width:14px;margin-right:8px;font-size:11px;color:var(--muted);text-align:center;transition:transform .15s}
+  table.sum tr.g:hover .chev{color:var(--text)}
+  table.sum tbody.open .chev{transform:rotate(90deg);color:var(--text)}
+  #sumAreaTh .caret{margin-left:0;margin-right:8px;width:24px;height:24px;vertical-align:-1px;border-radius:6px;background:#191919;color:#fff;font-size:11px;line-height:1}
+  #sumAreaTh:hover .caret{background:#444}
+  table.sum thead th{color:var(--text)!important;font-weight:700;font-size:17.5px}
+  table.sum tr.c{display:none}
+  table.sum tbody.open tr.c{display:table-row}
+  table.sum tr.c td{background:#fbfbfa;font-size:15px}
+  table.sum tr.c td:first-child{padding-left:38px;font-weight:500;white-space:nowrap}
+  table.sum .types .tag{margin:0 4px 3px 0}
+  table.sum .types .n{font-weight:600;margin-left:3px}
+  .sum-tools{align-items:center}
+  .sum-tools .spacer{flex:1}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{border:none;border-right:1px solid var(--line);border-radius:0;background:#fff;padding:5px 12px;font-size:14.5px;color:var(--muted);cursor:pointer}
+  .seg button:last-child{border-right:none}
+  .seg button .n{margin-left:4px;font-weight:600}
+  .seg button.on{background:#37352f;color:#fff}
+  .seg button[data-k="up"].on{background:#2e8540}
+  .seg button[data-k="down"].on{background:#d44c47}
+  .ud{display:inline-block;font-size:13.5px;font-weight:600;border-radius:3px;padding:0 6px;line-height:19px;margin-right:6px;white-space:nowrap}
+  .ud.u{background:#e3f1e6;color:#2e8540}
+  .ud.d{background:#fbe4e3;color:#d44c47}
+  .ud.n{background:var(--gray-bg);color:var(--muted)}
+  table.sum .chg{white-space:nowrap}
+  table.sum th:nth-child(3), table.sum td:nth-child(3), table.sum th:nth-child(5), table.sum td:nth-child(5), table.sum th:nth-child(6), table.sum td:nth-child(6), table.sum th:nth-child(7), table.sum td:nth-child(7), table.sum th:nth-child(8), table.sum td:nth-child(8){text-align:center}
+  table.sum td.per{white-space:nowrap;font-size:14.5px;color:var(--text)}
+  table.sum tr.c td.sname{font-weight:500;white-space:nowrap}
+  table.sum tr.c.sh td.stl{color:var(--muted);font-weight:400}
+  table.sum td.stc{white-space:nowrap}
+  table.sum td.stc .tag{font-weight:600}
+  table.sum .lbl{display:inline-block;min-width:44px;margin-right:14px;font-weight:600}
+  table.sum tr.g .chg span:not(.lbl){font-weight:600}
+  .fpop .opt{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer}
+  .fpop .opt:hover{background:var(--bg-hover)}
+  .fpop .opt.on{font-weight:600}
+  .fpop .opt .chk{width:14px;color:#2383e2}
+  .fpop .opt .cnt{margin-left:auto;color:var(--muted);font-size:13.5px;font-weight:400}
+  #sumAreaTh{white-space:nowrap}
+  #sumAreaTh .cur{margin-left:6px;color:var(--text);font-weight:600}
+  table.sum .chg .sep{color:#c7c6c4;margin:0 6px}
+  table.sum tr.g td{vertical-align:middle}
+  table.sum tr.g .types{white-space:nowrap}
+  table.sum tr.c.sh td:nth-child(4){font-weight:600}
+  table.sum tr.c.sh td{background:#fff;padding:9px 10px;font-size:14.5px;font-weight:600;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.sum tr.c.sh td:first-child{padding-left:30px}
+  table.sum tr.c.sh{cursor:pointer;user-select:none}
+  table.sum tr.c.sh:hover td{filter:brightness(.98)}
+  table.sum .schev{display:inline-block;width:12px;margin-right:6px;font-size:10px;color:var(--muted);transform:rotate(90deg);transition:transform .15s}
+  tbody.x-up tr.sh[data-sec="up"] .schev, tbody.x-down tr.sh[data-sec="down"] .schev, tbody.x-na tr.sh[data-sec="na"] .schev, tbody.x-flat tr.sh[data-sec="flat"] .schev{transform:rotate(0)}
+  table.sum tbody.open.x-up tr.c.is-up:not(.sh), table.sum tbody.open.x-down tr.c.is-down:not(.sh), table.sum tbody.open.x-na tr.c.is-na:not(.sh), table.sum tbody.open.x-flat tr.c.is-flat:not(.sh){display:none}
+  table.sum tr.c.sh-u td{background:#dff0e2}
+  table.sum tr.c.sh-d td{background:#fbe0de}
+  tr.c.is-up td:first-child{box-shadow:inset 3px 0 0 #2e8540}
+  tr.c.is-down td:first-child{box-shadow:inset 3px 0 0 #d44c47}
+  .cmp-title{margin-top:24px}
+  table.kw{border-collapse:collapse;width:100%;min-width:1120px;font-size:15.5px;table-layout:fixed}
+  table.kw th{font-weight:400;color:var(--muted);text-align:left;padding:8px 20px;border-bottom:1px solid var(--line)}
+  table.kw td{padding:10px 20px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.kw th.c, table.kw td.c{text-align:center}
+  table.kw td.kname{font-weight:600;white-space:nowrap}
+  table.kw .bar{display:flex;align-items:center;gap:8px}
+  table.kw .bar i{display:block;height:10px;border-radius:5px;min-width:2px}
+  table.kw .bar.u i{background:#7cc08a}
+  table.kw .bar.d i{background:#ec9a96}
+  table.kw .bar span{white-space:nowrap;font-size:14.5px}
+  table.kw .lean{font-size:13.5px;font-weight:600;border-radius:3px;padding:1px 7px;white-space:nowrap}
+  table.kw .lean.u{background:#e3f1e6;color:#2e8540}
+  table.kw .lean.d{background:#fbe4e3;color:#d44c47}
+  table.kw .lean.n{background:var(--gray-bg);color:var(--muted)}
+  table.kw .ex{color:var(--muted);font-size:13.5px}
+  .kw-note{color:var(--muted);font-size:14.5px;margin-left:8px}
+  .bf{display:grid;grid-template-columns:1fr 1fr;align-items:center;min-width:440px}
+  .bf .bfs{display:flex;align-items:center;gap:8px;height:24px}
+  .bf .l{justify-content:flex-end;border-right:2px solid #cfcdc9}
+  .bf .r{justify-content:flex-start}
+  .bf i{min-width:40px;flex:none;display:inline-flex;align-items:center;height:20px;font-style:normal;font-size:12.5px;font-weight:700;color:#fff;white-space:nowrap;box-sizing:border-box}
+  .bf .l i{justify-content:flex-start;padding-left:7px}
+  .bf .r i{justify-content:flex-end;padding-right:7px}
+  .bf .l i{background:#6bb77b;border-radius:4px 0 0 4px}
+  .bf .r i{background:#e8857f;border-radius:0 4px 4px 0}
+  .bf .lab{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .bf .l .lab{color:#2e8540;margin-right:2px}
+  .bf .r .lab{color:#d44c47;margin-left:2px}
+  .bf .lab.z{color:#c7c6c4}
+  .bf .lab b{font-weight:700}
+  .bf-head{display:grid;grid-template-columns:1fr 1fr;min-width:440px}
+  .bf-head span:first-child{text-align:right;padding-right:12px;color:#2e8540;font-weight:600}
+  .bf-head span:last-child{padding-left:12px;color:#d44c47;font-weight:600}
+  .cmp .kwlist .tag{margin:0 4px 4px 0}
+  .cmp .kw-single{color:var(--muted);font-size:13.5px;margin-top:2px}
+  .cmp-title .sub{font-weight:400;margin-left:6px}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 8px}
+  .cmp .card{border:1px solid var(--line);border-radius:6px;padding:12px 14px;font-size:15.5px}
+  .cmp .card.u{border-top:3px solid #2e8540}
+  .cmp .card.d{border-top:3px solid #d44c47}
+  .cmp .card h4{margin:0 0 8px;font-size:17px}
+  .cmp .row{display:flex;gap:10px;padding:5px 0;border-top:1px dashed var(--line)}
+  .cmp .row .k{width:84px;flex:none;color:var(--muted)}
+  .cmp .row .v .tag{margin:0 4px 4px 0}
+  .cmp .row .v .n{font-weight:600;margin-left:3px}
+  .cmp .names{color:var(--muted);font-size:14.5px;line-height:1.7}
+  @media (max-width:900px){.cmp{grid-template-columns:1fr}}
+  .up{color:#2e8540;font-weight:600}
+  .down{color:#d44c47;font-weight:600}
+  .sub{color:var(--muted);font-size:14px}
+
+  /* simple table */
+  .tbl-wrap{overflow-x:auto;margin:8px 0}
+  table.simple{border-collapse:collapse;font-size:15.5px;min-width:100%}
+  table.simple th,table.simple td{border:1px solid var(--line);padding:7px 9px;text-align:left;white-space:nowrap}
+  table.simple thead th{background:#f7f6f3;font-weight:600}
+  table.simple tbody td:first-child{background:#f7f6f3;font-weight:600}
+
+  /* sidebar */
+  .side{width:220px;flex:none;margin-top:32px;position:sticky;top:60px;align-self:flex-start}
+  .side-box{background:var(--callout);border-radius:4px;padding:14px 14px 16px;font-size:15.5px}
+  .side-box h4{margin:0 0 6px;font-size:17px;font-weight:600}
+  .side-box h5{margin:14px 0 4px;font-size:15.5px;font-weight:600}
+  .side-box a{display:block;color:var(--text);text-decoration:none;padding:1px 0}
+  .side-box a span{border-bottom:1px solid rgba(55,53,47,.25)}
+  .side-box a.cur span{font-weight:600}
+  @media (max-width:1100px){.side{display:none}.layout{padding:0 20px 80px}}
+  .m-only{display:none}
+
+  /* ── 모바일 ── */
+  @media (max-width:760px){
+    body{font-size:15px}
+    .topbar{height:40px;font-size:12.5px;padding:0 8px;overflow:hidden}
+    .crumb:first-child,.crumb-sep{display:none}
+    .layout{padding:0 12px 60px}
+    h2{font-size:21px;margin-top:20px}
+    .page > h2:first-child{margin-top:16px}
+    .m-only{display:inline}
+    .sum-tools{flex-wrap:wrap;gap:6px}
+    .sum-tools .spacer{display:none}
+    .seg button{padding:5px 9px;font-size:12.5px}
+    .sum-tools > button{font-size:12.5px;padding:4px 9px}
+    .db-wrap{overflow:visible}
+
+    /* 전체 진행 요약: 표 → 카드형 */
+    table.sum{min-width:0;width:100%;table-layout:auto;font-size:14.5px}
+    table.sum, table.sum thead, table.sum tbody{display:block}
+    table.sum thead tr{display:flex;border-bottom:1px solid var(--line)}
+    table.sum thead th{display:none}
+    table.sum thead th#sumAreaTh{display:block;width:auto!important;padding:8px 4px}
+    table.sum .x{display:none!important}
+    table.sum td{border-bottom:none;padding:2px 4px}
+    table.sum tr.g{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+    table.sum tr.g td.kinds{grid-column:1 / -1;order:4;color:var(--muted);font-weight:400;font-size:13px;padding-left:26px}
+    table.sum tr.g td:nth-child(2){font-weight:600}
+    table.sum tbody.open tr.c{display:grid}
+    table.sum tr.c.sh{grid-template-columns:1fr auto auto;gap:6px 10px;align-items:center;padding:9px 6px 9px 14px;border-bottom:1px solid var(--line)}
+    table.sum tr.c.sh td{background:transparent!important;padding:0}
+    table.sum tr.c.sh td:first-child{padding-left:0}
+    table.sum tr.c.sh-u{background:#dff0e2}
+    table.sum tr.c.sh-d{background:#fbe0de}
+    table.sum tr.c.sh td.types{grid-column:1 / -1;order:4;padding-left:20px}
+    table.sum tr.c:not(.sh){grid-template-columns:1fr auto;grid-template-areas:"name name" "ct ct" "meta meta" "per per" "chg chg";gap:3px 10px;padding:10px 8px 10px 14px;background:#fbfbfa;border-bottom:1px solid var(--line)}
+    table.sum tr.c:not(.sh) td{background:transparent;padding:0;text-align:left!important}
+    table.sum tr.c.is-up:not(.sh){box-shadow:inset 3px 0 0 #2e8540}
+    table.sum tr.c.is-down:not(.sh){box-shadow:inset 3px 0 0 #d44c47}
+    table.sum tr.c td:first-child{box-shadow:none!important}
+    table.sum tr.c td.sname{grid-area:name;font-weight:600;padding-left:0}
+    table.sum tr.c td.c-chg{grid-area:chg;text-align:left!important;margin-top:6px;padding-top:6px!important;border-top:1px dashed var(--line)}
+    table.sum tr.c td.c-ct{grid-area:ct;font-size:14px}
+    table.sum tr.c td.c-st{grid-area:meta;justify-self:start}
+    table.sum tr.c td.per{grid-area:meta;justify-self:start;margin-left:52px;font-size:13px;color:var(--muted);align-self:center}
+    table.sum tr.c td.c-sv{grid-area:meta;justify-self:end}
+
+    /* 키워드 비교: 표 → 카드형 */
+    details.kw-toggle summary h3{font-size:19px}
+    .toggle-body{padding-left:0}
+    .kw-note{display:block;width:100%;margin:2px 0 0}
+    table.kw{min-width:0;table-layout:auto;font-size:14.5px}
+    table.kw colgroup{display:none}
+    table.kw, table.kw thead, table.kw tbody{display:block}
+    table.kw thead tr{display:block;border-bottom:1px solid var(--line)}
+    table.kw thead th{display:none}
+    table.kw thead th:nth-child(2){display:block;padding:6px 0}
+    .bf-head, .bf{min-width:0}
+    table.kw tbody tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"name lean" "bf bf" "ex ex";gap:6px 8px;padding:12px 2px;border-bottom:1px solid var(--line)}
+    table.kw td{padding:0;border:none}
+    table.kw td.kname{grid-area:name;font-size:15.5px}
+    table.kw td.klean{grid-area:lean}
+    table.kw td.kbf{grid-area:bf}
+    table.kw td.ex{grid-area:ex;font-size:12.5px;line-height:1.6}
+    .bf .lab{font-size:12.5px}
+    .bf i{font-size:11.5px;height:18px;min-width:34px}
+
+
+    /* 갱신 방법 */
+    ul{padding-left:18px}
+    code{word-break:break-all}
+  }
+
+  /* 내부용: 매출 상세 */
+  table.sum td.c-chg{text-align:left!important;white-space:normal}
+  table.sum th:nth-child(7), table.sum td:nth-child(7){text-align:left!important}
+  .sd{font-size:13px;line-height:1.55;color:var(--text);font-weight:400}
+  .sd .rp{font-size:15px;font-weight:600;margin-bottom:3px}
+  .sd .k{display:inline-block;width:46px;color:var(--muted);font-weight:600}
+  .sd .ln{white-space:nowrap}
+  .sd .ar{color:#b5b4b1;margin:0 3px}
+  .sd .p{font-weight:600}
+  .sd .note{color:var(--muted);font-size:12px}
+  .sd .ind{padding-left:46px}
+  .int-note{margin:8px 0 0;font-size:13px;color:var(--muted);line-height:1.6}
+  .int-badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:4px;background:#191919;color:#fff;font-size:12px;font-weight:600;vertical-align:3px}
+
+  select.modeSel{margin-left:10px;font:inherit;font-size:13.5px;font-weight:600;color:#fff;background:#191919 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23fff'/%3E%3C/svg%3E") no-repeat right 8px center;border:0;border-radius:6px;padding:3px 24px 3px 9px;-webkit-appearance:none;appearance:none;cursor:pointer;vertical-align:2px}
+  select.modeSel:hover{background-color:#444}
+  .psales{margin-top:3px;font-size:13px;color:var(--text);font-weight:500}
+  .psales .note{display:block;font-size:12px}
+  @media (max-width:760px){.psales .note{display:inline}}
+  @media (max-width:760px){
+    table.sum thead tr{flex-wrap:wrap;align-items:center}
+    table.sum thead th#modeTh{display:block;width:auto!important;padding:8px 4px;margin-left:auto;font-size:15px}
+    table.sum tr.c td.per .psales{display:inline;margin-left:8px}
+  }
+
+  select.msel{margin-right:8px;font:inherit;font-size:12.5px;font-weight:600;color:var(--text);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23191919'/%3E%3C/svg%3E") no-repeat right 6px center;border:1px solid var(--line);border-radius:5px;padding:1px 18px 1px 6px;-webkit-appearance:none;appearance:none;cursor:pointer;vertical-align:1px}
+  .psales + .psales{margin-top:0}
+  .psales .note{display:inline!important}
+
+  @media (max-width:760px){
+    table.sum tr.c td.per{grid-area:per!important;margin-left:0!important;white-space:normal}
+    table.sum tr.c td.per .psales{display:inline;margin-left:10px}
+  }
+
+  @media (min-width:761px){
+    table.sum td:nth-child(5), table.sum th:nth-child(5){padding-left:16px;padding-right:16px}
+    table.sum td:nth-child(7), table.sum th:nth-child(7){padding-left:22px}
+    table.sum td.per, table.sum tr.sh td:nth-child(5){text-align:left!important}
+    table.sum td.per .psales{margin-top:5px;line-height:1.35}
+    table.sum td.per .psales + .psales{margin-top:3px}
+    select.msel{margin-right:14px}
+    .sd{margin-top:5px}
+  }
+  table.sum td.c-ct{word-break:keep-all}
+
+  /* 내부용: 여유 있는 간격 */
+  @media (min-width:1101px){ .layout{padding:0 28px 120px;gap:28px} }
+  @media (min-width:761px){
+    table.sum td{padding-top:12px;padding-bottom:12px}
+    table.sum td, table.sum th{padding-left:14px;padding-right:14px}
+    table.sum td:nth-child(7), table.sum th:nth-child(7){padding-left:24px}
+    table.sum tr.c.sh td{padding-top:11px;padding-bottom:11px}
+    table.sum td.c-ct{line-height:1.55}
+  }
+
+  select.modeSel{margin-left:0;vertical-align:0}
+  table.sum tr.c.sh td.s-chg{white-space:nowrap}
+  table.sum tr.c.sh td.s-chg .s-pct{display:inline-block;min-width:92px}
+  @media (max-width:760px){ table.sum tr.c.sh td.s-chg .s-pct{min-width:0;margin-right:8px} }
+  @media (max-width:760px){ table.sum thead th#modeTh{display:none!important} }
+
+  table.sum td.c-rep, table.sum td.s-rep, table.sum td.rep{text-align:center;font-weight:600;white-space:nowrap}
+  table.sum td.c-rep{padding-top:12px}
+  @media (max-width:760px){
+    table.sum tr.c:not(.sh){grid-template-areas:"name rep" "ct ct" "meta meta" "per per" "chg chg"!important}
+    table.sum tr.c td.c-rep{grid-area:rep;text-align:right!important}
+    table.sum tr.g td.rep{display:none}
+    table.sum tr.c.sh td.s-rep{display:none}
+  }
+
+  @media (min-width:761px){
+    select.modeSel, select.msel{width:92px;margin-right:14px!important}
+    table.sum .g-pad{display:inline-block;width:106px}
+    table.sum tr.c.sh td.s-chg .s-pct{min-width:0}
+  }
+  @media (max-width:760px){ table.sum .g-pad{display:none} select.modeSel{margin-right:8px} }
+  @media (min-width:761px){ table.sum tr.c.sh td.s-chg{padding-left:24px!important} }
+
+  @media (min-width:761px){
+    table.sum th:nth-child(7), table.sum td:nth-child(7){border-left:1px solid var(--line)}
+    #modeTh .mh{display:inline-block;width:170px;text-align:center}
+  }
+
+  select.modeSel{background-position:left 9px center!important;padding:3px 9px 3px 24px!important}
+  select.msel{background-position:left 7px center!important;padding:1px 6px 1px 20px!important}
+  @media (min-width:761px){ table.sum td.c-chg .sd{width:92px;text-align:center;white-space:nowrap} }
+  select.msel{text-align:center;text-align-last:center;padding:1px 8px 1px 24px!important;background-position:left 8px center!important}
+  @media (min-width:761px){ table.sum td.c-chg .sd{padding-left:16px;box-sizing:border-box;width:92px} }
+
+  .tipw{position:relative;cursor:help;border-bottom:1px dotted #bbb}
+  #tipBox{position:fixed;display:none;z-index:999;pointer-events:none}
+  #tipBox .tb{background:#191919;color:#fff;font-size:12.5px;font-weight:500;line-height:1.6;white-space:pre;padding:6px 11px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);width:max-content}
+  #tipBox .tc{margin-top:6px;padding:6px 8px 2px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="crumb">📁 상생협력부 업무 인수인계</span><span class="crumb-sep">/</span>
+  <span class="crumb">📈 LSM 진행 이력 · 케이스 매트릭스</span>
+</div>
+
+<div class="layout">
+<main class="page">
+  <h2>전체 진행 요약<span class="int-badge">내부용</span></h2>
+  <p class="desc" id="sumDesc">&nbsp;</p>
+  <div class="sum-tools">
+    <div class="seg" id="sumSeg">
+      <button data-k="all" class="on">전체</button>
+      <button data-k="up">▲ 상승매장</button>
+      <button data-k="down">▼ 하락매장</button>
+      <button data-k="na">집계 전</button>
+    </div>
+    <span class="spacer"></span>
+    <button id="sumOpenAll">모두 펼치기</button><button id="sumCloseAll">모두 접기</button>
+  </div>
+  <div class="db-wrap">
+    <table class="sum" id="sumTable">
+      <thead><tr><th style="width:136px" class="fh" id="sumAreaTh"><span class="caret">▼</span><span id="areaLbl">상권 선택</span></th><th style="width:112px">매장수</th><th style="width:66px"></th><th style="width:226px">진행내용</th><th style="width:146px"></th><th style="width:104px" id="repTh">행사결과</th><th style="width:226px" id="modeTh"><span class="mh">후속관리</span></th><th style="width:84px"></th><th style="width:0;padding:0"></th></tr></thead>
+    </table>
+  </div>
+  <p class="int-note"><b>행사결과</b> = 주간보고 원본 수치 · <b>후속관리</b> = 매장별로 고른 월(행사 이후 월만)을 행사 기간과 비교, 기간 밑 숫자가 비교 기준 · <b>일 평균</b> 정상영업일만 (매출 0원 휴무일, POS 가동이 같은 요일 평소의 70% 미만인 조기마감일 제외) · <b>월 매출</b> 휴무 포함 전체, 이번 달은 집계 중이라 증감률 제외 · 여러 달에 걸친 행사는 시작 월 기준 · 배달비 제외, 토더 기준 · <b>매출 반영일 2026-12-13</b> (매일 오전 자동 갱신)</p>
+
+
+  <details class="toggle kw-toggle" open>
+  <summary><span class="arrow">▶</span><h3>행사 내용 키워드 비교</h3></summary>
+  <div class="toggle-body">
+  <div class="sum-tools">
+    <div class="seg" id="kwSeg">
+      <button data-k="all" class="on">전체 상권</button>
+      <button data-k="area" id="kwAreaBtn">선택 상권</button>
+    </div>
+    <span class="kw-note" id="kwNote"></span>
+  </div>
+  <div class="db-wrap"><table class="kw" id="kwTable"></table></div>
+  </div>
+  </details>
+
+
+  <details class="toggle kw-toggle">
+  <summary><span class="arrow">▶</span><h3>갱신 방법</h3></summary>
+  <div class="toggle-body">
+  <ul>
+    <li>주간 대시보드에서 빼서 이 폴더의 <a class="mention" href="#">LSM_진행이력_인수인계.html</a>로 따로 넘깁니다(2026.06~11.30 보고분, 37건·33개 매장).</li>
+    <li><b>전체 진행 이력:</b> 사례별 시행 기간 막대 + 최근 매출 증감률(진행·예정·종료). 막대에 마우스를 올리면 행사 내용과 증감 추이가 보입니다.</li>
+    <li><b>케이스 매트릭스:</b> 상권 유형 × 행사 유형별 평균 증감률, 효과가 큰·작은 조합과 사례가 부족한 조합 정리.</li>
+    <li><b>원본:</b> <code>우분트 - 문서/07. 상생협력부/2. 주간, 월간 서류/3. 월간서류 취합본/2026년/26MM/26MM_(주간) LSM 진행 내역_1팀·2팀.xlsx</code>(종합 시트) + 이번 달 분은 <code>1. 상생협력본부 1팀</code>·<code>2. 상생협력본부 2팀</code> 폴더의 같은 이름 파일.</li>
+    <li><b>매출 기준:</b> 토더 매출(배달비 제외) 전주·금주 비교. 진행 예정 행사와 보고 기간 이후 시작한 행사는 매출을 넣지 않습니다(결과가 나온 매장만).</li>
+    <li>주간 대시보드에 다시 넣으려면 <code>weekly-ops-dashboard</code> 작업 폴더의 <code>config.json</code>에 <code>"lsmHistory": true</code>.</li>
+    <li>사례는 매장·행사 내용 기준으로 묶습니다. 같은 매장·같은 행사는 시행일이 바뀌어도 한 사례로 봅니다.</li>
+    <li>원본 인수인계 파일 <a class="mention" href="#">LSM_진행이력_인수인계.html</a>은 막대 그래프와 마우스 오버 상세가 있는 대화형 페이지입니다. 이 노션 페이지는 그 내용을 표로 옮긴 것입니다.</li>
+  </ul>
+  </div>
+  </details>
+</main>
+
+<aside class="side">
+  <div class="side-box">
+    <h4>바로가기</h4>
+    <a href="#">🏠 <span>홈</span></a>
+    <a href="#">✅ <span>인수인계 할 일</span></a>
+    <a href="#">🔰 <span>노션 사용법</span></a>
+    <h5>진행 중인 검토</h5>
+    <a href="#">💳 <span>POS 전환</span></a>
+    <a href="#">🇦🇺 <span>호주 1호점</span></a>
+    <a href="#">🧼 <span>KFA 위생교육</span></a>
+    <h5>시스템 설명서</h5>
+    <a href="#">📊 <span>영업관리</span></a>
+    <a href="#">📋 <span>전수조사</span></a>
+    <a href="#">🗺️ <span>상권분석</span></a>
+    <h5>정기 업무</h5>
+    <a href="#">📢 <span>월례조회</span></a>
+    <a href="#">🗓️ <span>주간보고</span></a>
+    <a href="#">📝 <span>일일 보고</span></a>
+    <a href="#">🎓 <span>교육 수료증</span></a>
+    <a href="#">⭐ <span>네이버 리뷰</span></a>
+    <a href="#" class="cur">📈 <span>LSM 이력</span></a>
+    <a href="#">🧩 <span>스킬</span></a>
+    <h5>참고 자료</h5>
+    <a href="#">📦 <span>HANDOFF</span></a>
+    <a href="#">📂 <span>원본 문서</span></a>
+  </div>
+</aside>
+</div>
+
+<script>
+const DATA = [
+ ["중랑우림시장점", "종료", 17.3, "할인·페이백", "북어콩나물,선지해장국 7.000원 판매, 전골메뉴 주문시 편육서비스", "02/01 ~ 미정", "시장로드상권", "이영현", ""],
+ ["강일동점", "종료", -17.5, "할인·페이백", "고객 감사 이벤트 _ 선지해장국 포장 1+1 판매", "03/30 ~ 미정", "주거지상권", "오영훈", "-25.3% → -17.5%"],
+ ["광주첨단도시점", "종료", 10.4, "리뷰·온라인", "포토리뷰작성 시 30,000원 식사권 추첨 제공, 월 10팀 선정", "04/01 ~ 05/31", "로데오상권", "박정섭", ""],
+ ["당진경찰서점", "종료", -19.2, "할인·페이백", "점심특선(11시~14시) 선지/북어콩나물해장국 6,000원", "04/01 ~ 05/31", "오피스 상권", "박정섭", ""],
+ ["울산간절곶점", "종료", 9, "할인·페이백", "직장인 맞춤 이벤트 _ 점심 특선 메뉴 9,000원 할인 판매", "04/01 ~ 미정", "관광지상권", "오영훈", "-0.8% → +50% → +9%"],
+ ["진주정촌점", "종료", 14.7, "할인·페이백", "양평해장국, 뼈다귀해장국 9,900원에 판매", "05/01 ~ 미정", "공단상권", "홍주완", ""],
+ ["원주시청점", "종료", -40.3, "할인·페이백", "양평해장국 천원 할인 행사", "06/01 ~ 미정", "오피스상권", "최고봉", ""],
+ ["인천서구청점", "종료", 6.2, "리뷰·온라인", "블로그 체험단 5팀 선정 후 블로그 제작", "06/01 ~ 06/30", "오피스 상권", "박정섭", ""],
+ ["정선사북점", "종료", -1.3, "증정·서비스", "테이블 복권 증정", "06/01 ~ 미정", "특수상권", "최고봉", ""],
+ ["부천소사역점", "종료", -10.1, "할인·페이백", "개업 2주년 고객 감사 이벤트_식사메뉴 1,000원 할인 판매", "06/02 ~ 06/30", "역세권 복합상권", "이병철", ""],
+ ["경기광주역동점", "종료", -2.5, "할인·페이백", "오픈 1주년 기념 행사_순대국 50%할인 판매(5,500원)", "07/01 ~ 07/03", "먹자상권", "홍주완", ""],
+ ["부천소사역점", "종료", 12.1, "할인·페이백", "주류 (소주,맥주,막걸리) 3000원 행사", "07/01 ~ 07/31", "역세권", "이병철", ""],
+ ["삼산체육관점", "종료", 11.3, "할인·페이백", "양평해장국, 얼큰순대국 점심특선 11시~14시 9,900원 판매", "07/01 ~ 09/30", "로데오상권", "박정섭", ""],
+ ["파주해오름마을점", "종료", -1.9, "할인·페이백", "곱창전골 10,000원 할인 이벤트로 30,000원 판매 진행", "07/01 ~ 07/31", "아파트상권", "김동혁", "+17.8% → -1.9%"],
+ ["평택합정점", "종료", -7.3, "할인·페이백", "전메뉴(주류포함) 2,000원 할인", "07/24 ~ 08/02", "주거지상권", "지승환", ""],
+ ["안산대부황금로점", "종료", -55.4, "할인·페이백", "매장 식사 후 영수증 제출시 아메리카노 1000원 할인", "08/01 ~ 09/30", "관광지상권", "이병철", "+11.3% → -55.4%"],
+ ["수원망포점", "종료", 3.5, "쿠폰·적립", "직장인 맞춤 이벤트 _ 식사시 아메리카노S 1잔 쿠폰 증정", "08/14 ~ 08/28", "직장인상권", "오영훈", ""],
+ ["주엽역", "종료", -1.3, "증정·서비스", "에어볼 식사권 추첨행사, 이벤트 문구 삽입된 물티슈 배포", "08/28 ~ 08/29", "주거, 전철역", "박정섭", ""],
+ ["청라스타필드점", "진행", 9.3, "리뷰·온라인", "리뷰이벤트 참여 시 로또 증정, 식사손님 아이스 아메리카노 직접 제조 후 제공", "09/01 ~ 12/31", "공사,도로변", "박정섭", ""],
+ ["한탄강점", "종료", 13.2, "할인·페이백", "5주년 고객감사 이벤트 해장국삼형제 10%할인 행사", "09/01 ~ 09/30", "관광지상권", "이영현", ""],
+ ["신촌연대점", "종료", 15.6, "할인·페이백", "주류(소주ㆍ맥주ㆍ막걸리) 1+1 행사", "09/09 ~ 10/09", "대학가상권", "이병철", ""],
+ ["일산마두역점", "진행", 1.9, "상품권 배포", "식사상품권 10,000원권 치킨집 손님 및 상가 관리인 등 매장 홍보용 배포", "10/01 ~ 12/31", "오피스,주거", "박정섭", "+34.3% → +1.6% → +1.9%"],
+ ["통영무전점", "종료", 15.8, "할인·페이백", "점심 타임세일 해장국 삼형제 1,000원 할인 이벤트", "10/01 ~ 10/31", "먹자상권", "홍주완", ""],
+ ["신촌연대점", "진행", -6.7, "할인·페이백", "매장 방문 배달라이더 식사시 전 메뉴 1000원 페이백 행사", "10/10 ~ 12/31", "대학가상권", "이병철", "+6.3% → -6.7%"],
+ ["신촌연대점", "진행", -17.9, "쿠폰·적립", "대학생 전용 프리퀸시 쿠폰 행사", "10/19 ~ 12/31", "대학교상권", "이병철", "+6.3% → -6.7% → -17.9%"],
+ ["공주터미널점", "종료", 55.2, "할인·페이백", "양평해장국 9,900원 할인 LSM 진행", "10/20 ~ 10/31", "빌라 상권", "김동혁", "+44.1% → +55.2%"],
+ ["소사은성로점", "종료", 19.3, "증정·서비스", "매장 방문 식사 고객 편육 서비스 제공", "11/01 ~ 11/10", "주거상권", "이병철", "+22.9% → +19.3%"],
+ ["천안쌍용점", "진행", -41.8, "증정·서비스", "1인(메뉴 1개 주문시) 즉석복권 1매 증정", "11/01 ~ 11/30", "주거 상권", "이병두", ""],
+ ["울산매곡점", "종료", 20.3, "증정·서비스", "1개월간 수, 목요일 방문객 전원 로또 증정", "11/01 ~ 11/30", "먹자상권", "오영훈", "-12.1% → +20.3%"],
+ ["예산삽교점", "진행", -13.4, "할인·페이백", "양평해장국 영수증 지참 시 카페 음료 500월 할인", "11/01 ~ 12/31", "공단 상권", "김동혁", "-10.2% → -13.4%"],
+ ["대전구암점", "종료", 3.8, "할인·페이백", "가브리국밥 신메뉴 10000원 할인행사", "11/09 ~ 11/30", "주거상권", "이병철", "+18.3% → +3.8%"],
+ ["대전선화점", "종료", 1.8, "할인·페이백", "매장 방문 식사 고객 소주 맥주 2000원 할인행사", "11/17 ~ 11/22", "주거상권", "이병철", "+30.3% → +1.8%"],
+ ["수원인계점", "진행", 9.9, "할인·페이백", "신메뉴 출시 기념 가브리 국밥 8,000원 할인 행사", "11/19 ~ 12/31", "직장인상권", "오영훈", ""],
+ ["수원망포점", "진행", 21.2, "할인·페이백", "신메뉴 출시 기념 가브리 국밥 8,900원 할인 행사", "11/20 ~ 12/18", "직장인상권", "오영훈", ""],
+ ["수원곡반점", "예정", null, "할인·페이백", "신메뉴 출시 기념 가브리 국밥 9,000원 할인 행사", "11/23 ~ 12/11", "항아리상권", "오영훈", ""],
+ ["진천읍내점", "종료", -25.5, "할인·페이백", "해장국 삼형제 1+1 행사", "11/24 ~ 11/27", "먹자상권", "홍주완", ""],
+ ["경기광주경안점", "진행", -2.9, "할인·페이백", "주류이벤트_주류 3,900원 할인 판매", "11/28 ~ 미정", "주택상권", "홍주완", ""]
+];
+const ASOF = "2026-12-13";
+const SALES = {"0": {"pre": [567320, 25, 2, 1, "01/04", "01/31", false], "dur": [609462, 26, 1, 1, "02/01", "02/28", false], "aft": [504115, 26, 2, 0, "03/01", "03/28", false]}, "1": {"pre": [654370, 27, 1, 0, "03/02", "03/29", false], "dur": [760561, 28, 0, 0, "03/30", "04/26", false], "aft": [649954, 28, 0, 0, "04/27", "05/24", false]}, "2": {"pre": [1221309, 23, 1, 4, "03/04", "03/31", false], "dur": [1074952, 23, 0, 5, "04/01", "04/28", false], "aft": [1151809, 23, 0, 5, "06/01", "06/28", false]}, "3": {"pre": [230500, 26, 0, 2, "03/04", "03/31", false], "dur": [245852, 27, 0, 1, "04/01", "04/28", false], "aft": [201625, 24, 2, 2, "06/01", "06/28", false]}, "4": {"pre": [324483, 12, 0, 16, "03/04", "03/31", false], "dur": [304162, 24, 1, 3, "04/01", "04/28", false], "aft": [334565, 26, 0, 2, "04/29", "05/26", false]}, "5": {"pre": [613139, 28, 0, 0, "04/03", "04/30", false], "dur": [490850, 28, 0, 0, "05/01", "05/28", false], "aft": [417779, 28, 0, 0, "05/29", "06/25", false]}, "6": {"pre": [369333, 18, 10, 0, "05/04", "05/31", false], "dur": [283580, 23, 4, 1, "06/01", "06/28", false], "aft": [296499, 21, 7, 0, "06/29", "07/26", false]}, "7": {"pre": [957141, 28, 0, 0, "05/04", "05/31", false], "dur": [1097509, 28, 0, 0, "06/01", "06/28", false], "aft": [1141326, 28, 0, 0, "07/01", "07/28", false]}, "8": {"pre": [2093250, 28, 0, 0, "05/04", "05/31", false], "dur": [2209607, 28, 0, 0, "06/01", "06/28", false], "aft": [2574893, 28, 0, 0, "06/29", "07/26", false]}, "9": {"pre": [686640, 25, 3, 0, "05/05", "06/01", false], "dur": [645885, 26, 2, 0, "06/02", "06/29", false], "aft": [694880, 25, 3, 0, "07/01", "07/28", false]}, "10": {"pre": [287333, 3, 0, 0, "06/28", "06/30", false], "dur": [606333, 3, 0, 0, "07/01", "07/03", false], "aft": [505333, 3, 0, 0, "07/04", "07/06", false]}, "11": {"pre": [637115, 26, 2, 0, "06/03", "06/30", false], "dur": [694880, 25, 3, 0, "07/01", "07/28", false], "aft": [720870, 23, 5, 0, "08/01", "08/28", false]}, "12": {"pre": [500312, 24, 4, 0, "06/03", "06/30", false], "dur": [448267, 24, 4, 0, "07/01", "07/28", false], "aft": [473342, 24, 4, 0, "10/01", "10/28", false]}, "13": {"pre": [722782, 28, 0, 0, "06/03", "06/30", false], "dur": [680708, 25, 1, 2, "07/01", "07/28", false], "aft": [686208, 26, 0, 2, "08/01", "08/28", false]}, "14": {"pre": [1244000, 9, 1, 0, "07/14", "07/23", false], "dur": [1296400, 10, 0, 0, "07/24", "08/02", false], "aft": [1168556, 9, 1, 0, "08/03", "08/12", false]}, "15": {"pre": [328571, 28, 0, 0, "07/04", "07/31", false], "dur": [445962, 26, 2, 0, "08/01", "08/28", false], "aft": [486071, 28, 0, 0, "10/01", "10/28", false]}, "16": {"pre": [69167, 12, 3, 0, "07/30", "08/13", false], "dur": [84143, 14, 1, 0, "08/14", "08/28", false], "aft": [120429, 14, 1, 0, "08/29", "09/12", false]}, "17": {"pre": [2582050, 2, 0, 0, "08/26", "08/27", false], "dur": [2952750, 2, 0, 0, "08/28", "08/29", false], "aft": [2873750, 2, 0, 0, "08/30", "08/31", false]}, "18": {"pre": [1556115, 26, 2, 0, "08/04", "08/31", false], "dur": [1748571, 28, 0, 0, "09/01", "09/28", false], "aft": null}, "19": {"pre": [534320, 25, 3, 0, "08/04", "08/31", false], "dur": [675965, 23, 5, 0, "09/01", "09/28", false], "aft": [839292, 24, 4, 0, "10/01", "10/28", false]}, "20": {"pre": [null, 0, 28, 0, "08/12", "09/08", false], "dur": [622538, 26, 1, 1, "09/09", "10/06", false], "aft": [678520, 25, 2, 1, "10/10", "11/06", false]}, "21": {"pre": [2537564, 22, 6, 0, "09/03", "09/30", false], "dur": [2269571, 28, 0, 0, "10/01", "10/28", false], "aft": null}, "22": {"pre": [381785, 26, 2, 0, "09/03", "09/30", false], "dur": [397432, 25, 1, 2, "10/01", "10/28", false], "aft": [360085, 26, 2, 0, "11/01", "11/28", false]}, "23": {"pre": [600423, 26, 1, 1, "09/12", "10/09", false], "dur": [678520, 25, 2, 1, "10/10", "11/06", false], "aft": null}, "24": {"pre": [575876, 25, 2, 1, "09/21", "10/18", false], "dur": [752421, 24, 3, 1, "10/19", "11/15", false], "aft": null}, "25": {"pre": [684575, 12, 0, 0, "10/08", "10/19", false], "dur": [829582, 11, 1, 0, "10/20", "10/31", false], "aft": [725888, 8, 3, 1, "11/01", "11/12", false]}, "26": {"pre": [389333, 9, 0, 1, "10/22", "10/31", false], "dur": [320600, 10, 0, 0, "11/01", "11/10", false], "aft": [334667, 9, 1, 0, "11/11", "11/20", false]}, "27": {"pre": [118929, 28, 0, 0, "10/04", "10/31", false], "dur": [132607, 28, 0, 0, "11/01", "11/28", false], "aft": [137462, 13, 0, 0, "12/01", "12/28", true]}, "28": {"pre": [801504, 26, 2, 0, "10/04", "10/31", false], "dur": [859988, 26, 2, 0, "11/01", "11/28", false], "aft": [768346, 13, 0, 0, "12/01", "12/28", true]}, "29": {"pre": [764458, 24, 3, 1, "10/04", "10/31", false], "dur": [672750, 24, 4, 0, "11/01", "11/28", false], "aft": null}, "30": {"pre": [375528, 18, 3, 1, "10/18", "11/08", false], "dur": [400948, 21, 1, 0, "11/09", "11/30", false], "aft": [327750, 12, 1, 0, "12/01", "12/22", true]}, "31": {"pre": [1411583, 6, 0, 0, "11/11", "11/16", false], "dur": [1562500, 6, 0, 0, "11/17", "11/22", false], "aft": [1146750, 6, 0, 0, "11/23", "11/28", false]}, "32": {"pre": [1196143, 28, 0, 0, "10/22", "11/18", false], "dur": [1246920, 25, 0, 0, "11/19", "12/16", true], "aft": null}, "33": {"pre": [96037, 27, 1, 0, "10/23", "11/19", false], "dur": [139479, 24, 0, 0, "11/20", "12/17", true], "aft": null}, "34": {"pre": [841789, 19, 0, 0, "11/04", "11/22", false], "dur": [810816, 19, 0, 0, "11/23", "12/11", false], "aft": [1063500, 2, 0, 0, "12/12", "12/30", true]}, "35": {"pre": [345000, 3, 1, 0, "11/20", "11/23", false], "dur": [281250, 4, 0, 0, "11/24", "11/27", false], "aft": [262333, 3, 1, 0, "11/28", "12/01", false]}, "36": {"pre": [523262, 24, 4, 0, "10/31", "11/27", false], "dur": [514714, 14, 2, 0, "11/28", "12/25", true], "aft": null}};
+const PERIOD = {"0": [16130000, "28일"], "1": [21295700, "28일"], "2": [65477600, ""], "3": [13318000, ""], "4": [7540900, "28일"], "5": [13743800, "28일"], "6": [6533350, "28일"], "7": [32903160, ""], "8": [61869000, "28일"], "9": [17441000, ""], "10": [1819000, ""], "11": [19250000, ""], "12": [34053200, ""], "13": [19495900, ""], "14": [12964000, ""], "15": [30830000, ""], "16": [1178000, ""], "17": [5905500, ""], "18": [180232000, "~12/13"], "19": [17341000, ""], "20": [18551000, ""], "21": [167027700, "~12/13"], "22": [11109300, ""], "23": [38113000, "~12/13"], "24": [33932100, "~12/13"], "25": [9125400, ""], "26": [3206000, ""], "27": [4041000, ""], "28": [24119000, ""], "29": [24128000, "~12/13"], "30": [8419900, ""], "31": [9375000, ""], "32": [31173000, "~12/13"], "33": [3347500, "~12/13"], "34": [15405500, ""], "35": [1125000, ""], "36": [7206000, "~12/13"]};
+const MON = {"0": {"em": 2, "evTot": 16130000, "evPart": false, "dAvg": 609462, "opts": [[3, 14915000, 514310, 29, 2, 0, 0], [4, 15497000, 553464, 28, 2, 0, 0], [5, 14021000, 500750, 28, 3, 0, 0], [6, 12132000, 449333, 27, 3, 0, 0], [7, 12732000, 426517, 29, 1, 1, 0], [8, 12051000, 412857, 28, 1, 2, 0], [9, 13638000, 472607, 28, 0, 2, 0], [10, 12689000, 432724, 29, 1, 1, 0], [11, 12557000, 442593, 27, 0, 3, 0], [12, 5551000, 462583, 12, 1, 0, 1]]}, "1": {"em": 3, "evTot": 19747000, "evPart": false, "dAvg": 760561, "opts": [[4, 22779700, 759323, 30, 0, 0, 0], [5, 18488700, 631679, 29, 1, 1, 0], [6, 17251900, 575063, 30, 0, 0, 0], [7, 16261000, 524548, 31, 0, 0, 0], [8, 10438900, 412526, 19, 5, 7, 0], [9, 2734000, 399167, 6, 23, 1, 0], [10, 0, null, 0, 31, 0, 0], [11, 1904000, 317333, 6, 24, 0, 0], [12, 4717200, 362862, 13, 0, 0, 1]]}, "2": {"em": 4, "evTot": 31634400, "evPart": false, "dAvg": 1074952, "opts": [[6, 34667600, 1144684, 25, 0, 5, 0], [7, 35560900, 1156600, 29, 0, 2, 0], [8, 43430000, 1551071, 28, 3, 0, 0], [9, 37286500, 1335463, 27, 2, 1, 0], [10, 41987000, 1354419, 31, 0, 0, 0], [11, 44549000, 1484967, 30, 0, 0, 0], [12, 19605500, 1508115, 13, 0, 0, 1]]}, "3": {"em": 4, "evTot": 7388000, "evPart": false, "dAvg": 245852, "opts": [[6, 5518000, 204692, 26, 2, 2, 0], [7, 6536000, 220893, 28, 0, 3, 0], [8, 6346000, 223250, 28, 0, 3, 0], [9, 6267000, 214862, 29, 0, 1, 0], [10, 7640000, 246452, 31, 0, 0, 0], [11, 6009000, 207214, 28, 0, 2, 0], [12, 1401000, 127364, 11, 2, 0, 1]]}, "4": {"em": 4, "evTot": 7939800, "evPart": false, "dAvg": 304162, "opts": [[5, 9481000, 310060, 30, 0, 1, 0], [6, 1487900, 182612, 8, 21, 1, 0], [7, 4300000, 252941, 17, 14, 0, 0], [8, 9482200, 305877, 31, 0, 0, 0], [9, 8607300, 286910, 30, 0, 0, 0], [10, 6600000, 220000, 30, 1, 0, 0], [11, 8128900, 275550, 28, 0, 2, 0], [12, 3169900, 256991, 11, 0, 2, 1]]}, "5": {"em": 5, "evTot": 15381800, "evPart": false, "dAvg": 490850, "opts": [[6, 11783100, 392770, 30, 0, 0, 0], [7, 11546300, 372461, 31, 0, 0, 0], [8, 12131900, 466612, 26, 5, 0, 0], [9, 15502800, 553671, 28, 2, 0, 0], [10, 16849400, 581014, 29, 2, 0, 0], [11, 0, null, 0, 30, 0, 0], [12, 0, null, 0, 13, 0, 1]]}, "6": {"em": 6, "evTot": 7206330, "evPart": false, "dAvg": 283580, "opts": [[7, 6548490, 272854, 24, 7, 0, 0], [8, 4916000, 213739, 23, 8, 0, 0], [9, 0, null, 0, 30, 0, 0], [10, 98000, 32667, 3, 28, 0, 0], [11, 11000, 11000, 1, 29, 0, 0], [12, 0, null, 0, 13, 0, 1]]}, "7": {"em": 6, "evTot": 32903160, "evPart": false, "dAvg": 1097509, "opts": [[7, 34767370, 1121528, 31, 0, 0, 0], [8, 36151350, 1166173, 31, 0, 0, 0], [9, 31786970, 1096102, 29, 1, 0, 0], [10, 31175860, 1005673, 31, 0, 0, 0], [11, 32884620, 1096154, 30, 0, 0, 0], [12, 15489130, 1191472, 13, 0, 0, 1]]}, "8": {"em": 6, "evTot": 66527000, "evPart": false, "dAvg": 2209607, "opts": [[7, 78641000, 2536806, 31, 0, 0, 0], [8, 92677000, 2989581, 31, 0, 0, 0], [9, 80016000, 2667200, 30, 0, 0, 0], [10, 79416000, 2561806, 31, 0, 0, 0], [11, 66771000, 2225700, 30, 0, 0, 0], [12, 26693000, 2053308, 13, 0, 0, 1]]}, "9": {"em": 6, "evTot": 18074000, "evPart": false, "dAvg": 645885, "opts": [[7, 19250000, 687500, 28, 3, 0, 0], [8, 18751000, 721192, 26, 5, 0, 0], [9, 18944000, 728615, 26, 4, 0, 0], [10, 20476000, 736074, 27, 3, 1, 0], [11, 19953000, 712607, 28, 2, 0, 0], [12, 7944000, 662000, 12, 1, 0, 1]]}, "10": {"em": 7, "evTot": 15293000, "evPart": false, "dAvg": 606333, "opts": [[8, 12470000, 430000, 29, 2, 0, 0], [9, 12727000, 471370, 27, 3, 0, 0], [10, 12763000, 440103, 29, 2, 0, 0], [11, 11525000, 426852, 27, 3, 0, 0], [12, 5378000, 448167, 12, 1, 0, 1]]}, "11": {"em": 7, "evTot": 19250000, "evPart": false, "dAvg": 694880, "opts": [[8, 18751000, 721192, 26, 5, 0, 0], [9, 18944000, 728615, 26, 4, 0, 0], [10, 20476000, 736074, 27, 3, 1, 0], [11, 19953000, 712607, 28, 2, 0, 0], [12, 7944000, 662000, 12, 1, 0, 1]]}, "12": {"em": 7, "evTot": 11874300, "evPart": false, "dAvg": 448267, "opts": [[10, 12688000, 469926, 27, 4, 0, 0], [11, 10352500, 414100, 25, 5, 0, 0], [12, 3585500, 325955, 11, 2, 0, 1]]}, "13": {"em": 7, "evTot": 19495900, "evPart": false, "dAvg": 680708, "opts": [[8, 21263300, 707128, 29, 0, 2, 0], [9, 15011400, 503552, 29, 0, 1, 0], [10, 16252000, 524258, 31, 0, 0, 0], [11, 20457600, 681920, 30, 0, 0, 0], [12, 9602700, 738669, 13, 0, 0, 1]]}, "14": {"em": 7, "evTot": 34855000, "evPart": false, "dAvg": 1296400, "opts": [[9, 30193000, 1207720, 25, 5, 0, 0], [10, 34649000, 1194793, 29, 2, 0, 0], [11, 32612000, 1164714, 28, 2, 0, 0], [12, 12738000, 1061500, 12, 1, 0, 1]]}, "15": {"em": 8, "evTot": 13635000, "evPart": false, "dAvg": 445962, "opts": [[10, 15082000, 486516, 31, 0, 0, 0], [11, 13177000, 439233, 30, 0, 0, 0], [12, 4645000, 357308, 13, 0, 0, 1]]}, "16": {"em": 8, "evTot": 2519000, "evPart": false, "dAvg": 84143, "opts": [[9, 2932000, 101103, 29, 1, 0, 0], [10, 3172000, 109379, 29, 2, 0, 0], [11, 3357500, 115776, 29, 1, 0, 0], [12, 1718000, 132154, 13, 0, 0, 1]]}, "17": {"em": 8, "evTot": 81496600, "evPart": false, "dAvg": 2952750, "opts": [[9, 88255700, 2941857, 30, 0, 0, 0], [10, 91843000, 2962677, 31, 0, 0, 0], [11, 82841500, 2761383, 30, 0, 0, 0], [12, 34947100, 2688238, 13, 0, 0, 1]]}, "18": {"em": 9, "evTot": 53368000, "evPart": false, "dAvg": 1748571, "opts": []}, "19": {"em": 9, "evTot": 17341000, "evPart": false, "dAvg": 675965, "opts": [[10, 22236000, 823556, 27, 4, 0, 0], [11, 17471000, 698840, 25, 5, 0, 0], [12, 5626000, 468833, 12, 1, 0, 1]]}, "20": {"em": 9, "evTot": 12969000, "evPart": false, "dAvg": 622538, "opts": [[11, 18816000, 723692, 26, 4, 0, 0], [12, 6271500, 570136, 11, 2, 0, 1]]}, "21": {"em": 10, "evTot": 70209000, "evPart": false, "dAvg": 2269571, "opts": []}, "22": {"em": 10, "evTot": 11109300, "evPart": false, "dAvg": 397432, "opts": [[11, 10113700, 361204, 28, 2, 0, 0], [12, 3838000, 295231, 13, 0, 0, 1]]}, "23": {"em": 10, "evTot": 18607500, "evPart": false, "dAvg": 678520, "opts": []}, "24": {"em": 10, "evTot": 18607500, "evPart": false, "dAvg": 752421, "opts": []}, "25": {"em": 10, "evTot": 22061000, "evPart": false, "dAvg": 829582, "opts": [[11, 17987200, 731829, 24, 5, 1, 0], [12, 6762700, 590027, 11, 1, 1, 1]]}, "26": {"em": 11, "evTot": 8951000, "evPart": false, "dAvg": 320600, "opts": [[12, 3829000, 294538, 13, 0, 0, 1]]}, "27": {"em": 11, "evTot": 4041000, "evPart": false, "dAvg": 132607, "opts": [[12, 1787000, 137462, 13, 0, 0, 1]]}, "28": {"em": 11, "evTot": 24119000, "evPart": false, "dAvg": 859988, "opts": [[12, 9988500, 768346, 13, 0, 0, 1]]}, "29": {"em": 11, "evTot": 16787000, "evPart": false, "dAvg": 672750, "opts": []}, "30": {"em": 11, "evTot": 10433400, "evPart": false, "dAvg": 400948, "opts": [[12, 3933000, 327750, 12, 1, 0, 1]]}, "31": {"em": 11, "evTot": 39668000, "evPart": false, "dAvg": 1562500, "opts": [[12, 16762500, 1289423, 13, 0, 0, 1]]}, "32": {"em": 11, "evTot": 35649500, "evPart": false, "dAvg": 1246920, "opts": []}, "33": {"em": 11, "evTot": 3357500, "evPart": false, "dAvg": 139479, "opts": []}, "34": {"em": 11, "evTot": 25735000, "evPart": false, "dAvg": 810816, "opts": []}, "35": {"em": 11, "evTot": 5674000, "evPart": false, "dAvg": 281250, "opts": [[12, 2347000, 213364, 11, 2, 0, 1]]}, "36": {"em": 11, "evTot": 13869700, "evPart": false, "dAvg": 514714, "opts": [[12, 5211600, 473782, 11, 2, 0, 1]]}};
+const STATUS_C = {"종료":"t-gray","진행":"t-blue","예정":"t-yellow"};
+const TYPE_C = {"할인·페이백":"t-pink","쿠폰·적립":"t-red","상품권 배포":"t-orange","리뷰·온라인":"t-purple","증정·서비스":"t-pink","홍보물":"t-green"};
+const SV_C = {"이영현":"t-blue","오영훈":"t-green","박정섭":"t-orange","홍주완":"t-purple","최고봉":"t-red","이병철":"t-yellow","김동혁":"t-pink","지승환":"t-gray","이병두":"t-purple"};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// 열별 필터 상태: null = 전체, Set = 선택된 값만
+const month = r => r[5].slice(0,2).replace(/^0/,"") + "월 시작";
+const keyOf = (r,col) => col===5 ? month(r) : r[col];
+const FILTERS = {1:null,3:null,5:null,6:null,7:null};
+const COLNAME = {1:"상태",3:"행사 유형",5:"기간",6:"상권",7:"담당 SV"};
+let SORT = null; // "asc" | "desc" | null
+let TAB = "all";
+
+function tabRows(){ return DATA.filter(r => TAB==="all" ? true : TAB==="done" ? r[1]==="종료" : r[1]!=="종료"); }
+function passes(r, skip){
+  return Object.keys(FILTERS).every(c => +c===skip || !FILTERS[c] || FILTERS[c].has(keyOf(r,+c)));
+}
+function render(f){
+  if (!document.getElementById("rows")) return;
+  if (f) TAB = f;
+  let rows = tabRows().filter(r => passes(r));
+  if (SORT){
+    const k = r => r[5].slice(0,5);
+    rows = rows.slice().sort((a,b) => SORT==="asc" ? k(a).localeCompare(k(b)) : k(b).localeCompare(k(a)));
+  }
+  const fil = DATA.filter(r => passes(r));
+  document.getElementById("c-all").textContent = fil.length;
+  document.getElementById("c-open").textContent = fil.filter(r => r[1]!=="종료").length;
+  document.getElementById("c-done").textContent = fil.filter(r => r[1]==="종료").length;
+  document.querySelectorAll("th.fh").forEach(th => {
+    const c = +th.dataset.col;
+    th.classList.toggle("on", !!FILTERS[c] || (c===5 && !!SORT));
+  });
+  const act = Object.keys(FILTERS).filter(c => FILTERS[c]).map(c => COLNAME[c]);
+  if (SORT) act.push("기간 정렬");
+  document.getElementById("activeFilters").innerHTML = act.length
+    ? `· 필터: ${act.join(", ")} <button id="clearAll">초기화</button>` : "";
+  const ca = document.getElementById("clearAll");
+  if (ca) ca.onclick = () => { Object.keys(FILTERS).forEach(c => FILTERS[c]=null); SORT=null; render(); };
+  document.getElementById("rows").innerHTML = rows.map(r => `<tr>
+    <td class="title-cell"><span class="doc">📄</span>${esc(r[0])}</td>
+    <td><span class="tag ${STATUS_C[r[1]]}">${r[1]}</span></td>
+    <td class="num">${r[2]===null?"":r[2]}</td>
+    <td><span class="tag ${TYPE_C[r[3]]||"t-gray"}">${esc(r[3])}</span></td>
+    <td>${esc(r[4])}</td>
+    <td class="nowrap">${esc(r[5])}</td>
+    <td class="nowrap">${esc(r[6])}</td>
+    <td>${r[7]?`<span class="tag ${SV_C[r[7]]||"t-gray"}">${esc(r[7])}</span>`:""}</td><td class="nowrap">${esc(r[8])}</td></tr>`).join("");
+  document.getElementById("count").textContent = "개수 " + rows.length;
+}
+document.querySelectorAll(".db-tab").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".db-tab").forEach(x => x.classList.remove("active"));
+  t.classList.add("active"); render(t.dataset.f);
+}));
+const cnt = st => DATA.filter(r => r[1]===st).length;
+if (document.getElementById("statChips")) document.getElementById("statChips").innerHTML =
+  `<span class="tag t-blue">진행<b>${cnt("진행")}</b></span><span class="tag t-yellow">예정<b>${cnt("예정")}</b></span><span class="tag t-gray">종료<b>${cnt("종료")}</b></span><span>· 총 ${DATA.length}건</span>`;
+render("all");
+
+// ── 머리글 드롭다운 ──
+const pop = document.createElement("div");
+pop.className = "fpop";
+document.body.appendChild(pop);
+let openCol = null;
+
+function openPop(th){
+  const col = +th.dataset.col;
+  if (openCol === col && pop.classList.contains("show")) { closePop(); return; }
+  openCol = col;
+  // 다른 필터는 적용한 상태에서 이 열의 값과 건수를 계산
+  const base = tabRows().filter(r => passes(r, col));
+  const counts = new Map();
+  base.forEach(r => { const k = keyOf(r,col); counts.set(k, (counts.get(k)||0)+1); });
+  // 현재 선택값 중 건수 0인 것도 목록에 남김
+  if (FILTERS[col]) FILTERS[col].forEach(v => { if (!counts.has(v)) counts.set(v,0); });
+  let vals = [...counts.keys()];
+  if (col===1) vals.sort((a,b) => ["진행","예정","종료"].indexOf(a) - ["진행","예정","종료"].indexOf(b));
+  else if (col===5) vals.sort((a,b) => parseInt(a)-parseInt(b));
+  else vals.sort((a,b) => counts.get(b)-counts.get(a) || a.localeCompare(b,"ko"));
+
+  const sel = v => !FILTERS[col] || FILTERS[col].has(v);
+  const tagOf = v => col===1 ? `<span class="tag ${STATUS_C[v]}">${v}</span>`
+                   : col===3 ? `<span class="tag ${TYPE_C[v]||"t-gray"}">${esc(v)}</span>` : col===7 ? `<span class="tag ${SV_C[v]||"t-gray"}">${esc(v)}</span>` : esc(v);
+  pop.innerHTML = `
+    <div class="fp-head"><span>${COLNAME[col]} 선택</span>
+      <span><button data-a="all">전체</button><button data-a="none">해제</button></span></div>
+    ${col===6 ? '<input class="fp-search" placeholder="상권 검색…">' : ""}
+    <div class="fp-list">${vals.map(v => `
+      <label data-v="${esc(v)}"><input type="checkbox" ${sel(v)?"checked":""} value="${esc(v)}">${tagOf(v)}<span class="cnt">${counts.get(v)}</span></label>`).join("")}
+    </div>
+    ${col===5 ? `<div class="fp-sort">
+      <button data-s="asc" class="${SORT==="asc"?"on":""}">오래된 순</button>
+      <button data-s="desc" class="${SORT==="desc"?"on":""}">최신 순</button></div>` : ""}`;
+
+  const allVals = vals;
+  const sync = () => {
+    const checked = [...pop.querySelectorAll(".fp-list input:checked")].map(i => i.value);
+    FILTERS[col] = checked.length === allVals.length ? null : new Set(checked);
+    render();
+  };
+  pop.querySelectorAll(".fp-list input").forEach(i => i.addEventListener("change", sync));
+  pop.querySelector('[data-a="all"]').onclick = () => { pop.querySelectorAll(".fp-list input").forEach(i => i.checked = true); sync(); };
+  pop.querySelector('[data-a="none"]').onclick = () => { pop.querySelectorAll(".fp-list input").forEach(i => i.checked = false); sync(); };
+  const sr = pop.querySelector(".fp-search");
+  if (sr) sr.addEventListener("input", () => {
+    const q = sr.value.trim();
+    pop.querySelectorAll(".fp-list label").forEach(l => l.style.display = l.dataset.v.includes(q) ? "" : "none");
+  });
+  pop.querySelectorAll(".fp-sort button").forEach(b => b.onclick = () => {
+    SORT = SORT === b.dataset.s ? null : b.dataset.s;
+    pop.querySelectorAll(".fp-sort button").forEach(x => x.classList.toggle("on", x.dataset.s === SORT));
+    render();
+  });
+
+  const r = th.getBoundingClientRect();
+  pop.style.top = (r.bottom + window.scrollY + 4) + "px";
+  pop.style.left = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - 250) + "px";
+  pop.classList.add("show");
+  if (sr) sr.focus();
+}
+function closePop(){ pop.classList.remove("show"); openCol = null; }
+document.querySelectorAll("table.db th.fh").forEach(th => th.addEventListener("click", e => { e.stopPropagation(); openPop(th); }));
+pop.addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", closePop);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePop(); });
+document.querySelector(".db-wrap").addEventListener("scroll", closePop);
+
+// ── 전체 진행 요약 (상권별 묶음) ──
+const AREA_MAP = [
+  [/주거|주택|아파트|빌라/, "주거"], [/오피스.*주거/, "오피스·주거"], [/오피스/, "오피스"], [/먹자/, "먹자"],
+  [/직장인/, "직장인"], [/관광지/, "관광지"], [/대학/, "대학가"], [/로데오/, "로데오"],
+  [/역세권/, "역세권"], [/공단/, "공단"], [/시장/, "시장로드"], [/특수/, "특수"],
+  [/공사|도로변/, "도로변·공사"], [/항아리/, "항아리"]
+];
+const areaOf = raw => { if (/오피스.*주거/.test(raw)) return "오피스·주거"; for (const [re,n] of AREA_MAP) if (re.test(raw)) return n; return raw; };
+const pct = v => (v>0?"+":"") + (Math.round(v*10)/10) + "%";
+const cls = v => v>0 ? "up" : v<0 ? "down" : "";
+const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
+const chev = '<span class="chev">▶</span>';
+
+const kindOf = r => r[2]===null ? "na" : r[2]>0 ? "up" : r[2]<0 ? "down" : "flat";
+const UDTAG = {up:'<span class="ud u">▲ 상승</span>', down:'<span class="ud d">▼ 하락</span>', na:'<span class="ud n">집계 전</span>', flat:'<span class="ud n">보합</span>'};
+let SUMK = "all";
+let SUMLIST = [];
+let GROUP_OPEN = false;           // 상권 줄 펼침 상태 (상권을 바꿔도 유지)
+const SEC_OPEN = new Set();       // 펼쳐 둔 구역(up/down/na/flat)
+let SUMAREA = null; // 선택한 상권 하나 (null이면 맨 위 상권)
+const t = document.getElementById("sumTable");
+
+
+const man = v => (v/10000).toFixed(1).replace(/\.0$/,'') + '만';
+const manM = v => Math.round(v/10000).toLocaleString() + '만';
+const dp = (a,b) => { if(!a||!b) return null; return (b/a-1)*100; };
+const pspan = v => v===null ? '' : `<span class="p ${cls(v)}">${pct(Math.round(v*10)/10)}</span>`;
+let MODE = "daily"; // daily | month | report
+const SEL = {};
+const ml = k => (((k-1)%12)+1) + '월';
+const ASOF_MD = (+ASOF.slice(5,7)) + '/' + (+ASOF.slice(8,10));
+function curOpt(i){ const M = MON[i]; if (!M || !M.opts.length) return null; const m = SEL[i] ?? M.opts[0][0]; return M.opts.find(o => o[0]===m) || M.opts[0]; }
+function mval(r){
+    const i = DATA.indexOf(r), M = MON[i], o = curOpt(i);
+  if (!o) return null;
+  if (MODE==="daily") return (o[2] && M.dAvg) ? dp(M.dAvg, o[2]) : null;
+  return o[6] ? null : dp(M.evTot, o[1]);
+}
+function salesDetail(r){
+  const i = DATA.indexOf(r);
+  const M = MON[i];
+  if (!M) return '<span class="note sd">매장명 중복(광주첨단도시점·정부청사점)으로 조회 불가</span>';
+  if (!M.opts.length) return '<span class="note sd">행사 진행 중</span>';
+  const o = curOpt(i), v = mval(r);
+  const sel = `<select class="msel" data-i="${i}">${M.opts.map(x => `<option value="${x[0]}"${x[0]===o[0]?' selected':''}>${ml(x[0])}</option>`).join('')}</select>`;
+  const D0 = (SALES[i] && SALES[i].dur) || null;
+  const tip = `정상영업 ${o[3]}일 · 휴무 ${o[4]}일 · 조기마감 ${o[5]}일${o[6]?' ('+ASOF_MD+'까지)':''}`;
+  const ser = M.opts.map(x => [x[0], MODE==="daily" ? ((x[2] && M.dAvg) ? dp(M.dAvg,x[2]) : null) : (x[6] ? null : dp(M.evTot,x[1]))]).filter(x => x[1]!==null).map(x => [x[0], Math.round(x[1]*10)/10]);
+  const main = `<span class="tipw" data-tip="${esc(tip)}" data-ser='${JSON.stringify(ser)}' data-sel="${o[0]}">${v===null ? '<span class="sub">-</span>' : `<span class="${cls(v)}">${pct(Math.round(v*10)/10)}</span>`}</span>`;
+  const amt = MODE==="daily"
+    ? (o[2] ? man(o[2]) : '<span class="note">영업 없음</span>')
+    : manM(o[1]) + (o[6] ? '<br><span class="note">~' + ASOF_MD + ' 집계 중</span>' : '');
+  return `<div class="rp">${sel}${main}</div><div class="sd">${amt}</div>`;
+}
+function modeSelect(){
+  return `<select class="modeSel">${[["daily","일 평균"],["month","월 매출"]].map(([k,l]) => `<option value="${k}"${MODE===k?' selected':''}>${l}</option>`).join('')}</select>`;
+}
+function periodSales(r){
+  const M = MON[DATA.indexOf(r)];
+  if (!M) return '';
+  if (MODE==="daily") return `<div class="psales">일 평균 ${M.dAvg ? man(M.dAvg) : '-'}</div>`;
+  if (MODE==="month") return `<div class="psales">월 매출 ${manM(M.evTot)} <span class="note">(${ml(M.em)})</span></div>`;
+  return '';
+}
+function buildSummary(){
+  const src = SUMK==="all" ? DATA : DATA.filter(r => kindOf(r)===SUMK);
+  const groups = new Map();
+  src.forEach(r => { const a = areaOf(r[6]); if (!groups.has(a)) groups.set(a, []); groups.get(a).push(r); });
+  const list = [...groups.entries()].map(([name, rows]) => ({name, rows, stores: new Set(rows.map(r=>r[0])).size}))
+    .sort((a,b) => b.stores - a.stores || b.rows.length - a.rows.length);
+  SUMLIST = list.slice();
+  if (!list.some(g => g.name===SUMAREA)) SUMAREA = list.length ? list[0].name : null;
+  list.splice(0, list.length, ...list.filter(g => g.name===SUMAREA));
+  const order = {up:0, flat:1, down:2, na:3};
+
+  t.querySelectorAll("tbody").forEach(b => b.remove());
+  const html = list.map(g => {
+    const rv = g.rows.filter(r => r[2]!==null).map(r => r[2]);
+    const repChg = rv.length ? `<span class="${cls(avg(rv))}">${pct(avg(rv))}</span>` : '<span class="sub">-</span>';
+    const vals = g.rows.map(mval).filter(v => v!==null);
+    const up = vals.filter(v => v>0), dn = vals.filter(v => v<0);
+    const tc = new Map(); g.rows.forEach(r => tc.set(r[3], (tc.get(r[3])||0)+1));
+    const types = [...tc.entries()].sort((a,b)=>b[1]-a[1]).map(([t,n]) => `<span class="tag ${TYPE_C[t]||"t-gray"}">${esc(t)}<span class="n">${n}</span></span>`).join("");
+    let chg;
+    if (!vals.length) chg = `<span class="sub">매출 집계 전</span>`;
+    else chg = `<span class="${cls(avg(vals))}">${pct(avg(vals))}</span>`;
+    const kids = g.rows.slice().sort((a,b) => order[kindOf(a)]-order[kindOf(b)] || (b[2]??0)-(a[2]??0));
+    const rowHtml = r => { const k = kindOf(r); return `<tr class="c is-${k}">
+        <td class="x"></td>
+        <td class="sname">${esc(r[0])}</td>
+        <td class="c-st"><span class="tag ${STATUS_C[r[1]]}">${r[1]}</span></td>
+        <td class="c-ct">${esc(r[4])}</td>
+        <td class="per">${esc(r[5])}${periodSales(r)}</td>
+        <td class="c-rep">${r[2]===null ? '<span class="sub">집계 전</span>' : `<span class="${cls(r[2])}">${pct(r[2])}</span>`}</td><td class="c-chg">${salesDetail(r)}</td>
+        <td class="c-sv">${r[7] ? `<span class="tag ${SV_C[r[7]]||"t-gray"}">${esc(r[7])}</span>` : ""}</td><td class="x"></td></tr>`; };
+    const stTags = rs => { const c = {}; rs.forEach(r => c[r[1]] = (c[r[1]]||0)+1);
+      return ["진행","예정","종료"].filter(k => c[k]).map(k => `<span class="tag ${STATUS_C[k]}">${k} ${c[k]}</span>`).join(" "); };
+    const SEC = [
+      ["up",   "▲ 상승매장", "u"],
+      ["flat", "보합",       "n"],
+      ["down", "▼ 하락매장", "d"],
+      ["na",   "집계 전",    "n"]
+    ];
+    const children = SEC.map(([k, label, c]) => {
+      const rs = kids.filter(r => kindOf(r)===k);
+      if (!rs.length) return "";
+      const v = rs.map(mval).filter(x => x!==null);
+      const stc = new Map(); rs.forEach(r => stc.set(r[3], (stc.get(r[3])||0)+1));
+      const stypes = [...stc.entries()].sort((a,b)=>b[1]-a[1]).map(([t,n]) => `<span class="tag ${TYPE_C[t]||"t-gray"}">${esc(t)}<span class="n">${n}</span></span>`).join("");
+      return `<tr class="c sh sh-${c}" data-sec="${k}"><td class="s-name"><span class="schev">▶</span><span class="ud ${c}">${label}</span></td><td class="s-cnt">${new Set(rs.map(r=>r[0])).size}개</td><td class="stl x">상태</td><td class="types">${stypes}</td><td class="stl x">기간</td><td class="s-rep">${(rv2 => rv2.length ? `<span class="${cls(avg(rv2))}">${pct(avg(rv2))}</span>` : '<span class="sub">-</span>')(rs.filter(r => r[2]!==null).map(r => r[2]))}</td><td class="s-chg">${modeSelect()}<span class="s-pct">${v.length ? `<span class="${cls(avg(v))}">${pct(avg(v))}</span>` : '<span class="sub">-</span>'}</span></td><td class="stl x">담당 SV</td><td class="x"></td></tr>` + rs.map(rowHtml).join("");
+    }).join("");
+    return `<tbody data-g="${esc(g.name)}" class="${["up","down","na","flat"].filter(k => !SEC_OPEN.has(k)).map(k => "x-"+k).join(" ")} open">${children}</tbody>`;
+  }).join("");
+  t.insertAdjacentHTML("beforeend", html);
+  { const l = document.getElementById("areaLbl"); if (l) l.textContent = SUMAREA ? "상권 : " + SUMAREA : "상권 선택"; }
+  t.querySelectorAll("select.modeSel").forEach(el => {
+    el.addEventListener("click", e => e.stopPropagation());
+    el.addEventListener("change", () => { MODE = el.value; buildSummary(); });
+  });
+  t.querySelectorAll("select.msel").forEach(el => {
+    el.addEventListener("click", e => e.stopPropagation());
+    el.addEventListener("change", e => { SEL[+el.dataset.i] = +el.value; buildSummary(); });
+  });
+  t.querySelectorAll("tr.g").forEach(tr => tr.addEventListener("click", () => {
+    GROUP_OPEN = tr.parentElement.classList.toggle("open");
+  }));
+  t.querySelectorAll("tr.sh").forEach(tr => tr.addEventListener("click", () => {
+    const k = tr.dataset.sec;
+    const closed = tr.parentElement.classList.toggle("x-" + k);
+    if (closed) SEC_OPEN.delete(k); else SEC_OPEN.add(k);
+  }));
+  if (window.__cmpReady) renderCmp();
+}
+
+
+(function initSummary(){
+  const allVals = DATA.filter(r => r[2]!==null).map(r => r[2]);
+  const ups = allVals.filter(v => v>0), dns = allVals.filter(v => v<0);
+  const nNa = DATA.filter(r => r[2]===null).length;
+
+  const segN = {all: DATA.length, up: ups.length, down: dns.length, na: nNa};
+  document.querySelectorAll("#sumSeg button").forEach(b => {
+    b.insertAdjacentHTML("beforeend", `<span class="n">${segN[b.dataset.k]}</span>`);
+    b.onclick = () => {
+      SUMK = b.dataset.k;
+      document.querySelectorAll("#sumSeg button").forEach(x => x.classList.toggle("on", x===b));
+      buildSummary();
+    };
+  });
+  document.getElementById("sumOpenAll").onclick = () => { GROUP_OPEN = true; ["up","down","na","flat"].forEach(k => SEC_OPEN.add(k)); buildSummary(); };
+  document.getElementById("sumCloseAll").onclick = () => { GROUP_OPEN = false; SEC_OPEN.clear(); buildSummary(); };
+  buildSummary();
+
+  // 상권 머리글 드롭다운
+  const areaTh = document.getElementById("sumAreaTh");
+  areaTh.addEventListener("click", e => {
+    e.stopPropagation();
+    if (openCol === "sum" && pop.classList.contains("show")) { closePop(); return; }
+    openCol = "sum";
+    pop.innerHTML = `<div class="fp-head"><span>상권 선택</span></div>
+      <div class="fp-list">${SUMLIST.map(g => `<div class="opt${g.name===SUMAREA?" on":""}" data-v="${esc(g.name)}"><span class="chk">${g.name===SUMAREA?"✓":""}</span>${esc(g.name)}<span class="cnt">${g.stores}개</span></div>`).join("")}</div>`;
+    pop.querySelectorAll(".opt").forEach(o => o.onclick = () => { SUMAREA = o.dataset.v; closePop(); buildSummary(); });
+    const r = areaTh.getBoundingClientRect();
+    pop.style.top = (r.bottom + window.scrollY + 4) + "px";
+    pop.style.left = (r.left + window.scrollX) + "px";
+    pop.classList.add("show");
+  });
+
+})();
+
+// ── 행사 내용 키워드 ──
+const amounts = t => [...t.matchAll(/(\d{1,3}(?:[,.]\d{3})+|\d+)\s*(?:원|월)/g)].map(m => +m[1].replace(/[,.]/g,""));
+// 비주류 메뉴: 선지·북어콩나물 해장국, 곱창전골 등 (대표메뉴 = 양평해장국·해장국 삼형제·뼈다귀·순대국·가브리국밥)
+const SIDE_MENU = /선지|북어|곱창|전골/;
+const KW = [
+  ["대표메뉴 특가",   t => amounts(t).some(n => n>=5000) && !/식사권|상품권/.test(t) && !SIDE_MENU.test(t)],
+  ["비주류 메뉴 이벤트", t => SIDE_MENU.test(t)],
+  ["소액·% 할인",     t => [...t.matchAll(/(\d+)\s*%/g)].some(m => +m[1] <= 20) || /전메뉴|전 메뉴|페이백|천원/.test(t) || (amounts(t).some(n => n>=100 && n<5000) && /할인|행사/.test(t))],
+  ["점심·직장인",     t => /점심|직장인/.test(t)],
+  ["주류",           t => /주류|소주|맥주|막걸리/.test(t)],
+  ["서비스 메뉴 제공", t => /편육|서비스 제공|제조 후 제공/.test(t)],
+  ["경품·쿠폰",       t => /로또|복권|쿠폰|상품권|식사권|추첨/.test(t)],
+  ["리뷰·홍보",       t => /리뷰|블로그|체험단|홍보|물티슈/.test(t)],
+  ["기념일·감사",     t => /주년|오픈|개업|감사/.test(t)],
+  ["영수증 조건",     t => /영수증/.test(t)]
+];
+let KWSCOPE = "all";
+const kwCount = rows => KW.map(([name, f]) => { const hit = rows.filter(r => f(r[4])); return {name, n: hit.length, hit}; });
+
+function renderKw(){
+  const base = KWSCOPE==="all" ? DATA : DATA.filter(r => areaOf(r[6])===SUMAREA);
+  const up = base.filter(r => kindOf(r)==="up"), dn = base.filter(r => kindOf(r)==="down");
+  document.getElementById("kwAreaBtn").textContent = (SUMAREA || "선택") + " 상권";
+  document.getElementById("kwNote").textContent = `상승 ${up.length}건 · 하락 ${dn.length}건 중 키워드가 들어간 건수와 비율`;
+  const cu = kwCount(up), cd = kwCount(dn);
+  const rows = KW.map((k,i) => {
+    const pu = up.length ? cu[i].n/up.length : 0, pd = dn.length ? cd[i].n/dn.length : 0;
+    return {name: k[0], nu: cu[i].n, nd: cd[i].n, pu, pd, diff: pu-pd, hu: cu[i].hit, hd: cd[i].hit};
+  }).filter(x => x.nu || x.nd).sort((a,b) => b.diff - a.diff || (b.nu+b.nd)-(a.nu+a.nd));
+  const maxP = Math.max(0.01, ...rows.map(x => Math.max(x.pu, x.pd)));
+  const W = 170;
+  const lab = (n, p) => n ? `<span class="lab"><b>${Math.round(p*100)}%</b></span>` : '<span class="lab z">0</span>';
+  const barw = (n, p) => n ? Math.round(p/maxP*68) : 0;
+  const bf = x => `<div class="bf">
+      <div class="bfs l">${lab(x.nu, x.pu)}${x.nu ? `<i style="width:${barw(x.nu, x.pu)}%">${x.nu}건</i>` : ""}</div>
+      <div class="bfs r">${x.nd ? `<i style="width:${barw(x.nd, x.pd)}%">${x.nd}건</i>` : ""}${lab(x.nd, x.pd)}</div></div>`;
+  const lean = d => d >= 0.1 ? '<span class="lean u">상승 우세</span>' : d <= -0.1 ? '<span class="lean d">하락 우세</span>' : '<span class="lean n">비슷</span>';
+  const names = hs => hs.map(r => esc(r[0])).join(", ");
+  document.getElementById("kwTable").innerHTML = `<colgroup><col style="width:190px"><col style="width:500px"><col style="width:150px"><col></colgroup><thead><tr><th>키워드</th><th><div class="bf-head"><span>▲ 상승매장</span><span>▼ 하락매장</span></div></th><th class="c">경향</th><th>해당 매장</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(x => `<tr><td class="kname">${esc(x.name)}</td><td class="kbf">${bf(x)}</td><td class="c klean">${lean(x.diff)}</td>
+      <td class="ex">${x.hu.length ? `<span class="up">▲</span> ${names(x.hu)}` : ""}${x.hu.length && x.hd.length ? "<br>" : ""}${x.hd.length ? `<span class="down">▼</span> ${names(x.hd)}` : ""}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="ex">이 상권에는 매출 결과가 나온 사례가 없어요.</td></tr>`) + "</tbody>";
+}
+document.querySelectorAll("#kwSeg button").forEach(b => b.onclick = () => {
+  KWSCOPE = b.dataset.k;
+  document.querySelectorAll("#kwSeg button").forEach(x => x.classList.toggle("on", x===b));
+  renderKw();
+});
+
+// 상승 vs 하락 비교 (선택한 상권 기준)
+function renderCmp(){
+  // 상승 vs 하락 비교 카드
+  const days = r => { const m = r[5].match(/(\d\d)\/(\d\d) ~ (\d\d)\/(\d\d)/); if (!m) return null;
+    const d1 = new Date(2026, +m[1]-1, +m[2]), d2 = new Date(2026, +m[3]-1, +m[4]); return Math.round((d2-d1)/864e5)+1; };
+  const dist = (rows, f, tagFn) => { const c = new Map(); rows.forEach(r => { const k = f(r); c.set(k,(c.get(k)||0)+1); });
+    return [...c.entries()].sort((a,b)=>b[1]-a[1]).map(([k,n]) => `<span class="tag ${tagFn(k)}">${esc(k)}<span class="n">${n}</span></span>`).join(""); };
+  const card = (k, title) => {
+    const rows = DATA.filter(r => areaOf(r[6])===SUMAREA && kindOf(r)===k);
+    if (!rows.length) return `<div class="card ${k==="up"?"u":"d"}"><h4>${title} 0건</h4><div class="row"><span class="v sub">이 상권에는 ${k==="up"?"상승":"하락"} 사례가 없어요.</span></div></div>`;
+    const v = rows.map(r => r[2]);
+    const d = rows.map(days).filter(x => x!==null);
+    const open = rows.filter(r => /미정/.test(r[5])).length;
+    const multi = rows.filter(r => r[8] && r[8].includes("→")).length;
+    return `<div class="card ${k==="up"?"u":"d"}">
+      <h4>${title} ${rows.length}건 · 평균 <span class="${k==="up"?"up":"down"}">${pct(avg(v))}</span></h4>
+      <div class="row"><span class="k">행사 유형</span><span class="v">${dist(rows, r=>r[3], x=>TYPE_C[x]||"t-gray")}</span></div>
+      <div class="row"><span class="k">세부 상권</span><span class="v">${dist(rows, r=>r[6], ()=>"t-gray")}</span></div>
+      <div class="row"><span class="k">행사 내용</span><span class="v names">${rows.map(r => `<div>· ${esc(r[0])}: ${esc(r[4])}</div>`).join("")}</span></div>
+      <div class="row"><span class="k">상태</span><span class="v">${dist(rows, r=>r[1], x=>STATUS_C[x])}</span></div>
+      <div class="row"><span class="k">행사 기간</span><span class="v">기간 정해진 ${d.length}건 평균 <b>${d.length?Math.round(avg(d)):"-"}일</b> · 종료일 미정 ${open}건</span></div>
+      <div class="row"><span class="k">공통 키워드</span><span class="v kwlist">${(() => {
+        const all = kwCount(rows).filter(x => x.n).sort((a,b) => b.n-a.n);
+        const common = all.filter(x => x.n >= 2), single = all.filter(x => x.n < 2);
+        const tagc = k==="up" ? "t-green" : "t-red";
+        return (common.length ? common.map(x => `<span class="tag ${tagc}">${esc(x.name)}</span>`).join("") : '<span class="sub">2건 이상 겹치는 키워드 없음</span>');
+      })()}</span></div>
+    </div>`;
+  };
+
+  renderKw();
+}
+window.__cmpReady = true;
+renderCmp();
+
+
+const MH = ["상권 \\ 행사","할인·페이백","쿠폰·적립","상품권 배포","리뷰·온라인","증정·서비스","홍보물","상권 평균"];
+const M = [
+ ["주거","+12.8% 6건","—","—","—","+10.8% 2건","—","+12.3%"],
+ ["먹자","+6.7% 3건","—","—","—","-12.1% 1건","—","+0.4%"],
+ ["오피스","-29.8% 2건","—","—","+6.2% 1건","—","—","-17.8%"],
+ ["관광지","-11.1% 3건","—","—","—","—","—","-11.1%"],
+ ["직장인상권","집계 전 2건","+3.5% 1건","—","—","—","—","+3.5%"],
+ ["대학가","+4.5% 2건","-6.7% 1건","—","—","—","—","+0.7%"],
+ ["로데오상권","+11.3% 1건","—","—","+10.4% 1건","—","—","+10.8%"],
+ ["역세권","+1% 2건","—","—","—","—","—","+1%"],
+ ["시장로드상권","+17.3% 1건","—","—","—","—","—","+17.3%"],
+ ["공단상권","+14.7% 1건","—","—","—","—","—","+14.7%"],
+ ["특수상권","—","—","—","—","-1.3% 1건","—","-1.3%"],
+ ["도로변·공사","—","—","—","+9.3% 1건","—","—","+9.3%"],
+ ["오피스·주거","—","—","+1.9% 1건","—","—","—","+1.9%"],
+ ["로데오","—","—","—","—","집계 전 1건","—","-"],
+ ["공단 상권","-10.2% 1건","—","—","—","—","—","-10.2%"],
+ ["항아리상권","집계 전 1건","—","—","—","—","—","-"]
+];
+if (document.getElementById("matrix")) document.getElementById("matrix").innerHTML =
+  "<thead><tr>" + MH.map(h => `<th>${esc(h)}</th>`).join("") + "</tr></thead><tbody>" +
+  M.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("") + "</tbody>";
+</script>
+<script>
+(function(){
+  const box=document.createElement("div");box.id="tipBox";document.body.appendChild(box);
+  const chart=el=>{let ser=[];try{ser=JSON.parse(el.dataset.ser||"[]")}catch(e){}
+    const pts=[["행사",0]].concat(ser.map(d=>[ml(d[0]),d[1]]));
+    if(pts.length<2) return "";
+    const W=Math.max(220,pts.length*56),H=100,pl=20,pr=24,pt=18,pb=30;
+    const vs=pts.map(p=>p[1]),mn=Math.min(0,...vs),mx=Math.max(0,...vs),rg=(mx-mn)||1;
+    const X=i=>pl+i*(W-pl-pr)/(pts.length-1),Y=v=>pt+(mx-v)*(H-pt-pb)/rg;
+    const sel=+el.dataset.sel;
+    let g=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#666" stroke-dasharray="3 3"/>`;
+    g+=`<polyline fill="none" stroke="#9cc3ff" stroke-width="2" points="${pts.map((p,i)=>X(i)+","+Y(p[1])).join(" ")}"/>`;
+    pts.forEach((p,i)=>{const c=i===0?"#aaa":(p[1]>=0?"#69db7c":"#ff8787");const big=(p[0]===ml(sel));
+      g+=`<circle cx="${X(i)}" cy="${Y(p[1])}" r="${big?4.5:3}" fill="${c}" ${big?'stroke="#fff" stroke-width="1.5"':''}/>`;
+      if(i>0) g+=`<text x="${X(i)}" y="${Y(p[1])+(p[1]>=0?-7:13)}" fill="${c}" font-size="10.5" text-anchor="middle" font-weight="700">${p[1]>0?"+":""}${p[1]}%</text>`;
+      g+=`<text x="${X(i)}" y="${H-5}" fill="#bbb" font-size="10.5" text-anchor="middle">${p[0]}</text>`;});
+    return `<svg width="${W}" height="${H}" style="display:block">${g}</svg>`;};
+  const show=(el,x,y)=>{box.innerHTML="";const t=document.createElement("div");t.className="tb";t.textContent=el.dataset.tip;box.appendChild(t);const c=chart(el);if(c)box.insertAdjacentHTML("beforeend",`<div class="tb tc">${c}</div>`);box.style.display="block";
+    let L=x+16,T=y-14; if(L+box.offsetWidth>innerWidth-6) L=x-16-box.offsetWidth;
+    box.style.left=L+"px";box.style.top=Math.max(6,T)+"px";};
+  document.addEventListener("mousemove",e=>{const el=e.target.closest&&e.target.closest(".tipw");if(el)show(el,e.clientX,e.clientY);else box.style.display="none";});
+  document.addEventListener("touchstart",e=>{const el=e.target.closest&&e.target.closest(".tipw");if(el){const r=el.getBoundingClientRect();show(el,r.right,r.top+r.height/2);}else box.style.display="none";},{passive:true});
+  addEventListener("scroll",()=>{box.style.display="none"},{passive:true});
+})();
+</script></body>
+</html>
