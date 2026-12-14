@@ -56,6 +56,15 @@
   td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
   td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .mchips{display:flex;flex-wrap:wrap;gap:4px}
+  td.prd{white-space:nowrap;text-align:center;width:84px}
+  td.prd .tl{display:block;color:var(--muted);line-height:1.1}
+  td.prd .tag{display:table;margin:6px auto 0}
+  .around{display:flex;flex-direction:column;gap:6px}
+  .around .ar{display:grid;grid-template-columns:repeat(3,112px);gap:6px}
+  .around .ar.ev{display:flex;justify-content:center;width:348px}
+  .around .ac{display:flex}
+  .around .ac .mchip{width:100%;text-align:center}
+  .mchip.evc{background:var(--ev);border-color:#9db8ef;padding:0 18px}
   .mchip{font-size:12.5px;border:1px solid var(--line);border-radius:4px;padding:0 6px;white-space:nowrap}
   .note{color:var(--muted);font-size:13px}
   .qgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start}
@@ -207,9 +216,9 @@ function open(n){
       <div class="chart" id="dchart"></div></section>
     <section><h3>월별 매출</h3><div class="legend"><span><i style="background:var(--bar2)"></i>월 매출</span><span><i style="background:var(--bar)"></i>LSM 행사가 있던 달</span></div><div class="chart" id="mchart"></div></section>
     <section><h3>LSM 이력</h3>
-      <table class="lsm-tbl"><thead><tr><th>기간</th><th>행사 내용</th><th style="text-align:right">행사결과</th><th style="text-align:right">행사 기간 일 평균</th><th>전후 3개월 일 평균 (행사 기간 대비)</th></tr></thead><tbody>
+      <table class="lsm-tbl"><thead><tr><th style="text-align:center">기간</th><th>행사 내용</th><th style="text-align:right">행사결과</th><th style="text-align:right">행사 기간 일 평균</th><th>전후 3개월 일 평균 (행사 기간 대비)</th></tr></thead><tbody>
       ${sorted.map(c => { const M = c.mon; return `<tr>
-        <td style="white-space:nowrap">${esc(c.row[5])}<br><span class="tag ${STATUS_C[c.row[1]]||""}">${esc(c.row[1])}</span></td>
+        <td class="prd">${esc(c.row[5]).split(" ~ ").join('<span class="tl">~</span>')}<span class="tag ${STATUS_C[c.row[1]]||""}">${esc(c.row[1])}</span></td>
         <td>${esc(c.row[4])}</td>
         <td class="num">${c.row[2]==null ? '<span class="note">집계 전</span>' : span(c.row[2])}</td>
         <td class="num">${manW(M && M.dAvg)}</td>
@@ -243,8 +252,12 @@ function aroundChips(c, ser, M){
     const part = k === curK && asof.getDate() < lastDay;
     return `<span class="mchip" title="${ml(k)} 일 평균 ${man(av)} · 정상영업 ${nN}일 · 휴무 ${nC}일 · 조기마감 ${nE}일">${ml(k)} ${span(base ? dp(base, av) : null)}${part ? '<span class="note">*</span>' : ""}</span>`;
   };
-  const pre = [sK-3, sK-2, sK-1].map(chip).join(""), aft = [eK+1, eK+2, eK+3].map(chip).join("");
-  return `<div class="mchips">${pre}<span class="mchip" style="background:var(--ev);border-color:#9db8ef">행사</span>${aft || '<span class="note" style="align-self:center">행사 후 데이터 없음</span>'}</div>`;
+  const cell = k => `<span class="ac">${chip(k) || '<span class="note">-</span>'}</span>`;
+  const aftAny = [eK+1, eK+2, eK+3].some(k => chip(k));
+  return `<div class="around">
+    <div class="ar">${[sK-3, sK-2, sK-1].map(cell).join("")}</div>
+    <div class="ar ev"><span class="mchip evc">행사</span></div>
+    <div class="ar">${aftAny ? [eK+1, eK+2, eK+3].map(cell).join("") : '<span class="note">행사 후 데이터 없음</span>'}</div></div>`;
 }
 
 // ---- 차트 ----
