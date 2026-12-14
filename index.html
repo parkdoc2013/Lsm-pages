@@ -58,6 +58,9 @@
   .mchips{display:flex;flex-wrap:wrap;gap:4px}
   .lsm-tbl th, .lsm-tbl td{padding:10px 16px}
   .lsm-tbl th + th, .lsm-tbl td + td{border-left:1px solid var(--line)}
+  .lsm-tbl th, .lsm-tbl td, .lsm-tbl td.num{text-align:center}
+  .lsm-tbl th:nth-child(2), .lsm-tbl td:nth-child(2){text-align:left}
+  .lsm-tbl .mchips{justify-content:center}
   .mchip{font-size:12.5px;border:1px solid var(--line);border-radius:4px;padding:0 6px;white-space:nowrap}
   .note{color:var(--muted);font-size:13px}
   .qgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start}
@@ -209,7 +212,7 @@ function open(n){
       <div class="chart" id="dchart"></div></section>
     <section><h3>월별 매출</h3><div class="legend"><span><i style="background:var(--bar2)"></i>월 매출</span><span><i style="background:var(--bar)"></i>LSM 행사가 있던 달</span></div><div class="chart" id="mchart"></div></section>
     <section><h3>LSM 이력</h3>
-      <table class="lsm-tbl"><thead><tr><th>기간</th><th>행사 내용</th><th style="text-align:right">행사결과</th><th style="text-align:right">행사 기간 일 평균</th><th>전후 3개월 일 평균 (행사 기간 대비)</th></tr></thead><tbody>
+      <table class="lsm-tbl"><thead><tr><th>기간</th><th>행사 내용</th><th>행사결과</th><th>행사 기간 일 평균</th><th>전후 3개월 일 평균 (행사 기간 대비)</th></tr></thead><tbody>
       ${sorted.map(c => { const M = c.mon; return `<tr>
         <td style="white-space:nowrap">${esc(c.row[5])}<br><span class="tag ${STATUS_C[c.row[1]]||""}">${esc(c.row[1])}</span></td>
         <td>${esc(c.row[4])}</td>
