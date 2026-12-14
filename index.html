@@ -86,7 +86,7 @@
   <details class="all"><summary>LSM 진행 매장 전체 보기</summary><div class="chips" id="chips"></div></details>
   <div id="out"><div class="empty">매장명을 입력하면 LSM 이력, 매출 흐름, QSC 점검 결과를 요약해 보여줍니다.</div></div>
   <div class="foot">
-    매출: 토더 기준, 배달비 제외 · 일 평균은 정상영업일만(매출 0원 휴무일, POS 가동이 같은 요일 평소의 70% 미만인 조기마감일 제외) · 후속관리 %는 행사 기간 일 평균 대비 · QSC는 제출완료 점검만 점수 표시 · 매일 오전 자동 갱신
+    매출: 토더 기준, 배달비 제외 · 일 평균은 정상영업일만(매출 0원 휴무일, POS 가동이 같은 요일 평소의 70% 미만인 조기마감일 제외) · LSM 이력의 전후 3개월 %는 행사 기간 정상영업 일 평균 대비 · QSC는 제출완료 점검만 점수 표시 · 매일 오전 자동 갱신
   </div>
 </div>
 <div class="tip" id="tip"></div>
@@ -207,13 +207,13 @@ function open(n){
       <div class="chart" id="dchart"></div></section>
     <section><h3>월별 매출</h3><div class="legend"><span><i style="background:var(--bar2)"></i>월 매출</span><span><i style="background:var(--bar)"></i>LSM 행사가 있던 달</span></div><div class="chart" id="mchart"></div></section>
     <section><h3>LSM 이력</h3>
-      <table class="lsm-tbl"><thead><tr><th>기간</th><th>행사 내용</th><th style="text-align:right">행사결과</th><th style="text-align:right">행사 기간 일 평균</th><th>후속관리 (행사 기간 일 평균 대비)</th></tr></thead><tbody>
+      <table class="lsm-tbl"><thead><tr><th>기간</th><th>행사 내용</th><th style="text-align:right">행사결과</th><th style="text-align:right">행사 기간 일 평균</th><th>전후 3개월 일 평균 (행사 기간 대비)</th></tr></thead><tbody>
       ${sorted.map(c => { const M = c.mon; return `<tr>
         <td style="white-space:nowrap">${esc(c.row[5])}<br><span class="tag ${STATUS_C[c.row[1]]||""}">${esc(c.row[1])}</span></td>
         <td>${esc(c.row[4])}</td>
         <td class="num">${c.row[2]==null ? '<span class="note">집계 전</span>' : span(c.row[2])}</td>
         <td class="num">${manW(M && M.dAvg)}</td>
-        <td>${M && M.opts && M.opts.length ? `<div class="mchips">${M.opts.map(o => `<span class="mchip" title="${ml(o[0])} 일 평균 ${manW(o[2])} · 정상영업 ${o[3]}일 · 휴무 ${o[4]}일 · 조기마감 ${o[5]}일">${ml(o[0])} ${span(o[2] && M.dAvg ? dp(M.dAvg,o[2]) : null)}${o[6] ? '<span class="note">*</span>' : ""}</span>`).join("")}</div>` : '<span class="note">행사 진행 중</span>'}</td></tr>`; }).join("")}
+        <td>${aroundChips(c, ser, M)}</td></tr>`; }).join("")}
       </tbody></table><div class="note" style="margin-top:6px">* 이번 달은 ${esc(DB.asof.slice(5).replace("-","/"))}까지 집계 중</div></section>
     <section><h3>QSC 점검</h3>
       <div class="qgrid"><div><div class="chart" id="qchart"></div></div>
@@ -226,6 +226,25 @@ function open(n){
     b.onclick = () => { PERIOD = +b.dataset.p; document.querySelectorAll("#pseg button").forEach(x => x.classList.toggle("on", x===b)); drawDaily(st, ser); }; });
   drawDaily(st, ser); drawMonthly(st, ser); drawQsc(subm);
   history.replaceState(null, "", "#" + encodeURIComponent(n));
+}
+
+// ---- LSM 전후 3개월 ----
+function aroundChips(c, ser, M){
+  const asof = D0(DB.asof), curK = (asof.getFullYear()-2026)*12 + asof.getMonth()+1;
+  const {s, e} = caseRange(c.row);
+  const sK = (s.getFullYear()-2026)*12 + s.getMonth()+1, eK = e ? (e.getFullYear()-2026)*12 + e.getMonth()+1 : sK;
+  const base = M && M.dAvg ? M.dAvg/1000 : null;   // 천원
+  const lastDay = new Date(asof.getFullYear(), asof.getMonth()+1, 0).getDate();
+  const chip = k => {
+    if (k < 1 || k > curK) return "";
+    const rows = ser.filter(x => (x.d.getFullYear()-2026)*12 + x.d.getMonth()+1 === k && x.v != null);
+    const av = avgNormal(rows); if (av == null) return "";
+    const nN = rows.filter(x => x.f==="n").length, nC = rows.filter(x => x.f==="c").length, nE = rows.filter(x => x.f==="e").length;
+    const part = k === curK && asof.getDate() < lastDay;
+    return `<span class="mchip" title="${ml(k)} 일 평균 ${man(av)} · 정상영업 ${nN}일 · 휴무 ${nC}일 · 조기마감 ${nE}일">${ml(k)} ${span(base ? dp(base, av) : null)}${part ? '<span class="note">*</span>' : ""}</span>`;
+  };
+  const pre = [sK-3, sK-2, sK-1].map(chip).join(""), aft = [eK+1, eK+2, eK+3].map(chip).join("");
+  return `<div class="mchips">${pre}<span class="mchip" style="background:var(--ev);border-color:#9db8ef">행사</span>${aft || '<span class="note" style="align-self:center">행사 후 데이터 없음</span>'}</div>`;
 }
 
 // ---- 차트 ----
