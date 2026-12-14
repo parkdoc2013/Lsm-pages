@@ -34,6 +34,7 @@
   .summary ul{margin:0;padding-left:20px}
   .summary li{margin:4px 0}
   .up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}
+  .rbox{font-size:15px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:2px 10px}
   .evbox{display:flex;flex-direction:column;gap:8px;margin:16px 0 8px}
   .evc{font:inherit;text-align:left;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:100%;background:#fff;border:2px solid var(--line);border-left:6px solid var(--bar);border-radius:10px;padding:18px 22px;cursor:default;color:var(--text)}
   .evc .evt{font-size:22px;font-weight:700;line-height:1.35}
@@ -85,7 +86,8 @@
   @media (max-width:760px){
     .wrap{padding:0 14px 60px}
     h1{font-size:24px}
-    .evbox{display:flex;flex-direction:column;gap:8px;margin:16px 0 8px}
+    .rbox{font-size:15px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:2px 10px}
+  .evbox{display:flex;flex-direction:column;gap:8px;margin:16px 0 8px}
   .evc{font:inherit;text-align:left;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:100%;background:#fff;border:2px solid var(--line);border-left:6px solid var(--bar);border-radius:10px;padding:18px 22px;cursor:default;color:var(--text)}
   .evc .evt{font-size:22px;font-weight:700;line-height:1.35}
   .evc .evd{font-size:18px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -113,7 +115,7 @@
   <details class="all"><summary>LSM 진행 매장 전체 보기</summary><div class="chips" id="chips"></div></details>
   <div id="out"><div class="empty">매장명을 입력하면 LSM 이력, 매출 흐름, QSC 점검 결과를 요약해 보여줍니다.</div></div>
   <div class="foot">
-    매출: 토더 기준, 배달비 제외 · 일 평균은 정상영업일만(매출 0원 휴무일, POS 가동이 같은 요일 평소의 70% 미만인 조기마감일 제외) · LSM 이력의 전후 3개월 %는 행사 기간 정상영업 일 평균 대비 · QSC는 제출완료 점검만 점수 표시 · 매일 오전 자동 갱신
+    매출: 토더 기준, 배달비 제외 · 일 평균은 정상영업일만(매출 0원 휴무일, POS 가동이 같은 요일 평소의 70% 미만인 조기마감일 제외) · QSC는 제출완료 점검만 점수 표시 · 매일 오전 자동 갱신
   </div>
 </div>
 <div class="tip" id="tip"></div>
@@ -232,16 +234,8 @@ function open(n){
     <section><h3>일별 매출 <span class="note" style="font-weight:400">LSM 기간만큼 전후 표시</span></h3>
       <div class="legend"><span><i style="background:var(--bar);height:2px;width:14px;vertical-align:3px"></i>일 매출</span><span><i style="background:var(--early);border-radius:50%"></i>조기마감</span><span><i style="background:#c7c6c4;border-radius:50%"></i>휴무(0원)</span><span><i style="background:var(--ev);border:1px solid #9db8ef"></i>LSM 행사 기간</span></div>
       <div class="chart" id="dchart"></div></section>
-    <section><h3>월별 매출 <span class="note" style="font-weight:400">LSM 행사 전후 3개월</span></h3><div class="legend"><span><i style="background:var(--bar2)"></i>월 매출</span><span><i style="background:var(--bar)"></i>LSM 행사가 있던 달</span></div><div class="chart" id="mchart"></div></section>
-    <section><h3>LSM 이력</h3>
-      <table class="lsm-tbl"><thead><tr><th>기간</th><th>행사 내용</th><th>행사결과</th><th>행사 기간 일 평균</th><th>전후 3개월 일 평균 (행사 기간 대비)</th></tr></thead><tbody>
-      ${sorted.map(c => { const M = c.mon; return `<tr>
-        <td style="white-space:nowrap">${esc(c.row[5])}<br><span class="tag ${STATUS_C[c.row[1]]||""}">${esc(c.row[1])}</span></td>
-        <td>${esc(c.row[4])}</td>
-        <td class="num">${c.row[2]==null ? '<span class="note">집계 전</span>' : span(c.row[2])}</td>
-        <td class="num">${manW(M && M.dAvg)}</td>
-        <td style="min-width:460px">${aroundChips(c, ser, M)}</td></tr>`; }).join("")}
-      </tbody></table><div class="note" style="margin-top:6px">* 이번 달은 ${esc(DB.asof.slice(5).replace("-","/"))}까지 집계 중</div></section>
+    <section><h3>월별 매출 <span class="note" style="font-weight:400">LSM 행사 전후 3개월</span>
+      <span class="rbox">행사결과 ${sorted.map(c => `${sorted.length>1 ? `<span class="note">${esc(c.row[5])}</span> ` : ""}${c.row[2]==null ? '<span class="note">집계 전</span>' : span(c.row[2])}`).join(' <span class="note">·</span> ')}</span></h3><div class="legend"><span><i style="background:var(--bar2)"></i>월 매출</span><span><i style="background:var(--bar)"></i>LSM 행사가 있던 달</span><span>막대 위: 월 매출 · 월 아래: 정상영업 일 평균 / 전월 대비</span><span>* ${esc(DB.asof.slice(5).replace("-","/"))}까지 집계 중</span></div><div class="chart" id="mchart"></div></section>
     <section><h3>QSC 점검</h3>
       <div class="qgrid"><div><div class="chart" id="qchart"></div></div>
       <div>${qLast ? `<div style="font-weight:600;margin-bottom:4px">${esc(qLast.projectTitle)} 감점 항목</div>
@@ -342,15 +336,19 @@ function drawMonthly(st, ser){
   const evM = new Set(); st.cases.forEach(c => { const {s,e} = caseRange(c.row); const a = s.getMonth()+1, b = e ? (e.getFullYear()-2026)*12+e.getMonth()+1 : a; for (let k=a;k<=b;k++) evM.add(k); });
   // LSM 행사 전후 3개월만 (여러 행사면 가장 이른 행사 -3 ~ 가장 늦은 행사 +3)
   const evKs = [...evM]; const lo = Math.max(1, Math.min(...evKs) - 3), hi = Math.max(...evKs) + 3;
+  months.forEach((x,i) => { const pv = months[i-1]; x.chg = (pv && pv.avg && x.avg) ? dp(pv.avg, x.avg) : null; });
   months = months.filter(x => x.m >= lo && x.m <= hi);
-  const H = 230, pt = 22, pb = 26, x0 = 56, n = months.length, bw = Math.min(110, (W-x0)/n);
+  const H = 280, pt = 22, pb = 70, x0 = 56, n = months.length, bw = Math.min(110, (W-x0)/n);
   const max = nice(Math.max(1, ...months.map(x => x.tot)));
   const Y = v => pt + (H-pt-pb)*(1 - v/max);
   let g = axisY(max, H, pt, pb, v => v ? Math.round(v/10).toLocaleString()+"만" : "0");
   months.forEach((x,i) => { const w = bw*0.62, xx = x0 + ((W-x0) - n*bw)/2 + i*bw + (bw-w)/2, y = Y(x.tot), r = Math.min(4, w/2);
     if (x.tot > 0) g += `<path class="mb" data-i="${i}" d="M${xx},${H-pb} V${y+r} q0,-${r} ${r},-${r} H${xx+w-r} q${r},0 ${r},${r} V${H-pb} Z" fill="${evM.has(x.m) ? "var(--bar)" : "var(--bar2)"}" ${x.part ? 'opacity=".55"' : ""}/>`;
-    g += evM.has(x.m) ? `<text x="${xx+w/2}" y="${H-8}" font-size="12.5" font-weight="700" fill="#37352f" text-anchor="middle">LSM ${ml(x.m)}${x.part ? "*" : ""}</text>`
-      : `<text x="${xx+w/2}" y="${H-8}" font-size="12" fill="#9b9a97" text-anchor="middle">${ml(x.m)}${x.part ? "*" : ""}</text>`;
+    const cx = xx+w/2, by = H-pb;
+    g += evM.has(x.m) ? `<text x="${cx}" y="${by+18}" font-size="12.5" font-weight="700" fill="#37352f" text-anchor="middle">LSM ${ml(x.m)}${x.part ? "*" : ""}</text>`
+      : `<text x="${cx}" y="${by+18}" font-size="12" fill="#9b9a97" text-anchor="middle">${ml(x.m)}${x.part ? "*" : ""}</text>`;
+    g += `<text x="${cx}" y="${by+38}" font-size="13" fill="#37352f" text-anchor="middle">${x.avg ? man(x.avg) : "-"}</text>`;
+    if (x.chg != null) g += `<text x="${cx}" y="${by+57}" font-size="12.5" font-weight="600" fill="${x.chg>0 ? "#2e8540" : x.chg<0 ? "#d44c47" : "#787774"}" text-anchor="middle">${pct(x.chg)}</text>`;
     if (x.tot > 0) g += `<text x="${xx+w/2}" y="${y-6}" font-size="11.5" fill="#37352f" text-anchor="middle">${Math.round(x.tot/10).toLocaleString()}</text>`; });
   const el = $("#mchart"); el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
   el.querySelectorAll(".mb").forEach(b => { const x = months[+b.dataset.i];
